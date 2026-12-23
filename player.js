@@ -1,0 +1,154 @@
+// A tennis player: motion-captured legs, plus arms and torso solved every frame to reach the ball. figure.js models what it looks like.
+import * as T from 'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.min.js';
+import B from './body.js';
+import { racketMesh } from './court.js';
+import { figure, frame, materials, LEAN } from './figure.js';
+const raw = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer;
+const clips = {}; for (const k in B.clips) { const c = B.clips[k]; clips[k] = { d: c.d, f: c.f, t: Object.fromEntries(Object.entries(c.t).map(([n, v]) => [n, new Int16Array(raw(v))])) } }
+const ID = Object.fromEntries(B.names.map((n, i) => [n, i]));
+const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), clamp = T.MathUtils.clamp, damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
+const ease = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t) };
+const m4 = new T.Matrix4(), qa = new T.Quaternion(), qb = new T.Quaternion(), qc = new T.Quaternion(), UP = V(0, 1, 0);
+const basis = (d, n, out) => { const c = V().crossVectors(d, n); return out.setFromRotationMatrix(m4.makeBasis(d, n, c)) };
+
+/* poses are in "facing the net" space: x to the player's right, -z toward the net */
+const POSE = {
+  ready: { h: V(.10, 1.03, -.42), d: V(-.42, .78, -.46), n: V(.9, .1, -.4), y: 0 },
+  fback: { h: V(.62, 1.22, .22), d: V(.35, .80, .48), n: V(.8, -.2, -.5), y: -1.30 },
+  fdrop: { h: V(.64, .84, .26), d: V(.24, -.34, .91), n: V(.7, -.6, -.4), y: -.92 },
+  ffol: { h: V(-.34, 1.44, -.26), d: V(-.46, -.02, .88), n: V(-.8, .5, -.3), y: 1.02 },
+  bback: { h: V(-.52, 1.12, .02), d: V(-.42, .66, .62), n: V(-.8, -.2, -.5), y: 1.16 },
+  bdrop: { h: V(-.54, .84, -.02), d: V(-.30, -.28, .91), n: V(-.7, -.6, -.4), y: .84 },
+  bfol: { h: V(.38, 1.50, -.26), d: V(.62, .20, .76), n: V(.8, .5, -.3), y: -.92 }
+};
+/* extra strokes: a sliced drop shot, a short volley punch, and an overhead */
+Object.assign(POSE, {
+  fslice: { h: V(.60, 1.38, .10), d: V(.40, .72, .30), n: V(.3, .5, -.8), y: -.75 }, fslfol: { h: V(.18, 1.02, -.58), d: V(.55, .30, -.62), n: V(0, .7, -.7), y: .20 },
+  bslice: { h: V(-.48, 1.34, -.06), d: V(-.42, .70, .30), n: V(-.3, .5, -.8), y: .85 }, bslfol: { h: V(-.02, 1.02, -.58), d: V(-.55, .30, -.62), n: V(0, .7, -.7), y: -.10 },
+  fpunch: { h: V(.50, 1.28, -.20), d: V(.45, .82, .05), n: V(.2, .1, -1), y: -.42 }, bpunch: { h: V(-.30, 1.26, -.20), d: V(-.50, .80, .05), n: V(-.2, .1, -1), y: .50 },
+  sback: { h: V(.42, 1.66, .16), d: V(-.10, .92, .22), n: V(.8, .1, -.5), y: -.95 }, sdrop: { h: V(.32, 1.80, .20), d: V(-.10, -.86, .42), n: V(.9, 0, .2), y: -.55 },
+  sfol: { h: V(-.24, .98, -.46), d: V(-.42, -.72, -.10), n: V(-.5, .1, -.8), y: .75 },
+  /* after a point */
+  cheer: { h: V(.34, 1.74, -.16), d: V(.10, .97, -.12), n: V(.2, .1, -1), y: -.22 }, sulk: { h: V(.30, .80, -.14), d: V(.22, -.88, -.36), n: V(.9, .1, -.3), y: .10 }
+});
+const mixP = (a, b, t) => ({ h: a.h.clone().lerp(b.h, t), d: a.d.clone().lerp(b.d, t).normalize(), n: a.n.clone().lerp(b.n, t).normalize(), y: a.y + (b.y - a.y) * t });
+
+const LOOK = { body: 'boy', skin: '#b98463', hair: '#2a1c14', style: 'short', shirt: '#f4f5f1', trim: '#e8472b', shorts: '#16305f', bottom: 'shorts', shoes: '#f4f5f1', hat: 'cap', hatColor: '#e8472b' };
+const FINGERS = ['Index', 'Middle', 'Ring', 'Pinky'], roll = (q, a) => q.setFromAxisAngle(V(1, 0, 0), a);
+
+export class Player {
+  constructor(scene, { far = false, racket = '#e8472b', ...look } = {}) {
+    this.s = far ? -1 : 1; this.pos = V(0, 0, 12.6 * this.s); this.vel = V(); this.yaw = 0; this.run = 0; this.ph = Math.random() * 2; this.idleT = Math.random() * 2; this.crouch = .06; this.swing = null; this.side = 0; this.want = POSE.ready; this.pose = mixP(POSE.ready, POSE.ready, 0);
+    this.sway = V(); this.lean = V(); this.was = V(); this.hopT = 9; this.hold = 1; this.blink = 2; this.swish = [0, 0, 0, 0]; this.headAt = null; this.feet = { Left: { p: null, y: 0, t: 1 }, Right: { p: null, y: 0, t: 1 } }; this.shift = V(); this.roll = 0; this.eye = null;
+    const bones = B.names.map((n, i) => { const b = new T.Bone(); b.name = n; b.position.fromArray(B.bp[i]); return b }); const root = new T.Group(); B.par.forEach((p, i) => p < 0 ? root.add(bones[i]) : bones[p].add(bones[i])); root.scale.setScalar(.01);
+    this.b = Object.fromEntries(bones.map(b => [b.name, b])); const ib = new Float32Array(raw(B.ib)), inv = bones.map((_, i) => new T.Matrix4().fromArray(ib, (B.same[i] ?? i) * 16)); this.sk = new T.Skeleton(bones, inv);
+    this.u = { cSkin: { value: new T.Color() }, cHair: { value: new T.Color() }, cTrim: { value: new T.Color() }, uBlink: { value: 0 }, uGirl: { value: 0 } }; this.root = new T.Group(); this.root.add(root); scene.add(this.root);
+    const m = materials(this.u); this.parts = {}; for (const k of ['skin', 'cloth']) { const q = this.parts[k] = new T.SkinnedMesh(new T.BufferGeometry(), m[k]); q.frustumCulled = false; q.castShadow = q.receiveShadow = true; q.bind(this.sk, new T.Matrix4()); this.root.add(q) } this.wear(look);
+    this.racket = racketMesh(racket); scene.add(this.racket); this.sweet = V()
+  }
+  /* change body, hair, hat or clothes */
+  wear(look) { const Q = frame(look); this.k = Q.k; this.b.Hips.parent.scale.setScalar(.01 * Q.k); for (const [n, d] of [['Left', 1], ['Right', -1]]) this.b[n + 'Arm'].position.x = this.b[n + 'ArmTop'].position.x = B.bp[ID[n + 'Arm']][0] + d * Q.out * 100; this.b.Head.position.y = B.bp[ID.Head][1] + Q.neck * 100;
+    const f = figure(this.look_ = { ...LOOK, ...look }, this.u); for (const k of ['skin', 'cloth']) { this.parts[k].geometry.dispose(); this.parts[k].geometry = f[k] } if (this.head) { this.b.Head.remove(this.head); this.head.traverse(o => { o.geometry?.dispose(); o.material?.dispose() }) } this.b.Head.add(this.head = f.head); this.tail = f.tail }
+  setRacket(look, scene) { const r = racketMesh(look); r.position.copy(this.racket.position); r.quaternion.copy(this.racket.quaternion); this.racket.parent.add(r); this.racket.parent.remove(this.racket); this.racket.traverse(o => { o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose() }); this.racket = r }
+  /* a glass bubble for places with no air */
+  helmet(on) { if (on && !this.bubble) { const m = new T.Mesh(new T.SphereGeometry(.215, 28, 20), new T.MeshPhysicalMaterial({ color: '#dff1ff', roughness: .04, transparent: true, opacity: .16, clearcoat: 1, side: 2, depthWrite: false })), r = new T.Mesh(new T.TorusGeometry(.135, .018, 8, 28).rotateX(Math.PI / 2), new T.MeshStandardMaterial({ color: '#e6e9ec', roughness: .35, metalness: .3 })); r.position.y = -.10; m.position.set(0, .07, .015); this.bubble = new T.Group(); this.bubble.add(m, r); this.bubble.scale.setScalar(100); this.b.Head.add(this.bubble) } if (this.bubble) this.bubble.visible = on }
+  toWorld(v) { return V(this.pos.x + v.x * this.s, v.y, this.pos.z + v.z * this.s) }
+  dirW(v) { return V(v.x * this.s, v.y, v.z * this.s) }
+  local(w) { return V((w.x - this.pos.x) * this.s, w.y, (w.z - this.pos.z) * this.s) }
+  /* side: 1 forehand, -1 backhand, 0 ready, 2 overhead */
+  prep(side) { if (!this.swing) { this.side = side; this.want = side === 2 ? POSE.sback : side > 0 ? POSE.fback : side < 0 ? POSE.bback : POSE.ready } }
+  /* a small hop as the other player hits, and how you take the end of a point */
+  hop() { if (this.hopT > .5) this.hopT = 0 }
+  mood(good) { if (!this.swing) { this.side = 3; this.want = good ? POSE.cheer : POSE.sulk } }
+  /* style: drive, slice, lob, volley or smash */
+  hit(side, ballWorld, D, style = 'drive') { const q = this.local(ballWorld), k = side > 0 ? 'f' : 'b'; if (style === 'smash') { this.smash(q, D); return } const reach = V(side, clamp((q.y - 1) * .5, -.55, .8), -.12).normalize(), h = q.clone().addScaledVector(reach, -.47); this.side = side;
+    const con = { h, d: reach, n: V(0, .04, -1), y: side > 0 ? -.10 : .42 }, ext = { h: h.clone().add(V(-side * .10, .20, -.24)), d: V(side * .62, .42, -.66).normalize(), n: V(-side * .3, -.1, -1).normalize(), y: side > 0 ? .30 : -.12 };
+    this.swing = { t: 0, D, hit: false, k: [[0, mixP(this.pose, this.pose, 0)], [Math.max(.02, D * .5), POSE[k + 'drop']], [D, con], [D + .07, ext], [D + .24, POSE[k + 'fol']], [D + .42, POSE[k + 'fol']]] };
+    const K = this.swing.k; if (style === 'slice') { K[1][1] = POSE[k + 'slice']; con.n = V(0, .38, -1).normalize(); ext.h = h.clone().add(V(-side * .04, -.03, -.22)); ext.d = V(side * .9, clamp(reach.y, -.3, .4), -.42).normalize(); ext.n = V(0, .6, -.8); K[4][1] = K[5][1] = POSE[k + 'slfol'] }
+    if (style === 'lob') { con.n = V(0, .55, -1).normalize(); ext.h = h.clone().add(V(-side * .06, .42, -.16)); ext.n = V(0, .8, -.7).normalize() }
+    if (style === 'volley') { K[1][1] = POSE[k + 'punch']; con.n = V(0, .14, -1).normalize(); ext.h = h.clone().add(V(-side * .03, -.02, -.20)); ext.d = V(side * .85, clamp(reach.y + .1, -.3, .7), -.45).normalize(); ext.n = V(0, .2, -1).normalize(); K[4][1] = K[5][1] = mixP(ext, POSE.ready, .45) } }
+  smash(q, D) { const reach = V(clamp(q.x * .5, -.25, .35), 1, -.22).normalize(), h = q.clone().addScaledVector(reach, -.47); this.side = 1; this.hopH = clamp(q.y - 2.35, 0, .5);
+    const con = { h, d: reach, n: V(0, -.18, -1).normalize(), y: .05 }, ext = { h: h.clone().add(V(-.10, -.16, -.24)), d: V(-.10, .25, -.95).normalize(), n: V(0, -.95, -.25).normalize(), y: .35 };
+    this.swing = { t: 0, D, hit: false, smash: true, k: [[0, mixP(this.pose, this.pose, 0)], [Math.max(.02, D * .5), POSE.sdrop], [D, con], [D + .07, ext], [D + .24, POSE.sfol], [D + .42, POSE.sfol]] } }
+  sample(t) { const K = this.swing.k; let i = 0; while (i < K.length - 2 && t > K[i + 1][0]) i++; const p = K[Math.max(0, i - 1)][1], a = K[i][1], b = K[i + 1][1], c = K[Math.min(K.length - 1, i + 2)][1], u = clamp((t - K[i][0]) / (K[i + 1][0] - K[i][0]), 0, 1), u2 = u * u, u3 = u2 * u, f = (P, A, Bb, C) => .5 * (2 * A + (Bb - P) * u + (2 * P - 5 * A + 4 * Bb - C) * u2 + (3 * A - P - 3 * Bb + C) * u3), v = k => V(f(p[k].x, a[k].x, b[k].x, c[k].x), f(p[k].y, a[k].y, b[k].y, c[k].y), f(p[k].z, a[k].z, b[k].z, c[k].z)); return { h: v('h'), d: v('d').normalize(), n: v('n').normalize(), y: f(p.y, a.y, b.y, c.y) } }
+
+  update(dt) {
+    const b = this.b, sp = Math.hypot(this.vel.x, this.vel.z); this.pos.addScaledVector(this.vel, dt);
+    /* where the legs point: run forwards or sideways, backpedal when retreating */
+    let tgt = 0, back = 1; if (sp > .35) { const vx = this.vel.x * this.s, vz = this.vel.z * this.s; if (vz > .25 * sp && vz > .6) { back = -1; tgt = Math.atan2(vx, vz) } else tgt = Math.atan2(-vx, -vz); tgt = clamp(tgt, -1.35, 1.35) } /* the hips turn first and pull the shoulders and the racket after them */
+    const sw = this.swing, turn = sw ? this.sample(Math.min(sw.t + .07, sw.D + .42)).y * .58 : this.side && this.side !== 3 ? this.pose.y * .50 : 0; tgt = tgt * (sw ? .35 : 1) + turn * (1 - this.run * .5);
+    this.yaw = damp(this.yaw, tgt, sw ? 20 : 11, dt); this.run = damp(this.run, clamp(sp / 2.6, 0, 1), 12, dt); this.idleT += dt;
+    const C = clips.run, W = clips.idle; this.ph = (this.ph + dt * back * (.45 + sp / 4.6) * (this.run > .02 ? 1 : 0) + C.d * 4) % C.d;
+    const set = (c, t, w, first) => { const x = (t % c.d) / c.d * (c.f - 1), i = Math.floor(x), f = x - i, j = Math.min(c.f - 1, i + 1); for (const n in c.t) { const a = c.t[n]; if (n === 'Hips.p') { const y = (a[i * 3 + 1] * (1 - f) + a[j * 3 + 1] * f) / 100; if (first) this.hy = y; else this.hy += (y - this.hy) * w; continue } qa.set(a[i * 4], a[i * 4 + 1], a[i * 4 + 2], a[i * 4 + 3]); qb.set(a[j * 4], a[j * 4 + 1], a[j * 4 + 2], a[j * 4 + 3]); qa.slerp(qb, f).normalize(); first ? b[n].quaternion.copy(qa) : b[n].quaternion.slerp(qa, w) } };
+    set(W, this.idleT, 1, true); set(C, this.ph, this.run, false);
+    /* swing or ready pose */
+    if (this.swing) { const w = this.swing; w.t += dt; this.pose = this.sample(w.t); if (w.t > w.D + .42) { this.swing = null; this.want = POSE.ready; this.side = 0 } } else { const k = 1 - Math.exp(-9 * dt); this.pose = mixP(this.pose, this.want, k) }
+    /* load the legs before the ball, push up through it */
+    const low = this.stand ? .01 : sw ? clamp((1.0 - sw.k[2][1].h.y) * .5, .03, .26) + .075 * (1 - ease(sw.D * .35, sw.D, sw.t)) + .03 * ease(sw.D + .12, sw.D + .30, sw.t) : this.side === 1 || this.side === -1 ? .135 : .10; this.crouch = damp(this.crouch, low * (1 - this.run * .45), sw ? 15 : 9, dt);
+    b.Hips.position.set(0, this.hy, 0); this.root.position.copy(this.pos); if (this.swing?.smash && this.hopH) this.root.position.y += this.hopH * Math.max(0, Math.cos(clamp((this.swing.t - this.swing.D) / .26, -1, 1) * Math.PI / 2));
+    this.hopT += dt; let sink = 0; if (this.hopT < .24) this.root.position.y += .055 * Math.sin(this.hopT / .24 * Math.PI); else if (this.hopT < .60) sink = .05 * Math.sin((this.hopT - .24) / .36 * Math.PI);
+    this.root.rotation.y = (this.s > 0 ? Math.PI : 0) + this.yaw; this.root.updateMatrixWorld(true);
+    /* bent knees and a wide base, with feet kept on the ground */
+    const wid = .02, legs = ['Left', 'Right'].map(n => { const f = b[n + 'Foot'], p = f.getWorldPosition(V()), q = f.getWorldQuaternion(new T.Quaternion()); const o = V(n === 'Left' ? wid : -wid, 0, n === 'Left' ? wid * .3 : -wid * .3).applyAxisAngle(UP, this.root.rotation.y); return { n, p: p.add(o), q, y: this.root.rotation.y } }); if (!this.stand) this.step(legs, dt);
+    /* weight moves over the feet toward a ball that is far away */
+    const goal = this.toWorld(this.pose.h), sx = goal.x - this.pos.x, sz = goal.z - this.pos.z, sd = Math.hypot(sx, sz), far = this.swing ? clamp((sd - .40) * .8, 0, .20) / (sd || 1) : 0; this.sway.x = damp(this.sway.x, sx * far, 16, dt); this.sway.z = damp(this.sway.z, sz * far, 16, dt); { const o = this.sway.clone().add(this.shift).applyAxisAngle(UP, -this.root.rotation.y); b.Hips.position.x += o.x * 100; b.Hips.position.z += o.z * 100 }
+    b.Hips.position.y -= (this.crouch + sink) * 100; const tw = this.pose.y - this.yaw, S = ['Spine', 'Spine1', 'Spine2']; b.Hips.updateMatrixWorld(true);
+    for (const l of legs) { const fwd = V(0, 0, 1).applyAxisAngle(UP, l.y); this.ik(b[l.n + 'UpLeg'], b[l.n + 'Leg'], b[l.n + 'Foot'], l.p, fwd, V(0, -1, 0), V(1, 0, 0)); const f = b[l.n + 'Foot']; f.parent.getWorldQuaternion(qa); f.quaternion.copy(qa.invert().multiply(l.q)) }
+    /* torso turns to the pose, leans over the ball, and leans into starts and stops */
+    { const k = dt > 0 ? 1 / dt : 0, ax = clamp((this.vel.x - this.was.x) * k, -30, 30), az = clamp((this.vel.z - this.was.z) * k, -30, 30); this.was.copy(this.vel); this.lean.x = damp(this.lean.x, ax * .005 + this.vel.x * .012, 9, dt); this.lean.z = damp(this.lean.z, az * .005 + this.vel.z * .012, 9, dt) }
+    const tip = V(this.lean.z + this.sway.z * .5, 0, -this.lean.x - this.sway.x * .5), ta = tip.length(), qt = new T.Quaternion(); if (ta > 1e-4) qt.setFromAxisAngle(tip.multiplyScalar(1 / ta), Math.min(ta, .30) / 3);
+    { let to = 0; if (sw) { const t = sw.t, D = sw.D; to = sw.smash ? .26 * (1 - ease(D * .5, D, t)) - .30 * ease(D * .5, D, t) * (1 - ease(D + .08, D + .3, t)) : this.side * (.20 * ease(0, D * .5, t) * (1 - ease(D * .6, D + .10, t)) - .09 * ease(D, D + .16, t)) } else if (this.side === 2) to = .24; this.roll = damp(this.roll, to, 20, dt); const f = V(0, 0, 1).applyAxisAngle(UP, this.root.rotation.y + tw * .6); qt.premultiply(new T.Quaternion().setFromAxisAngle(f, this.roll / 3)) }
+    for (const n of S) { const o = b[n]; o.parent.getWorldQuaternion(qa); qb.setFromAxisAngle(UP, clamp(tw, -2.1, 2.1) / 3); const side = V(1, 0, 0).applyAxisAngle(UP, this.root.rotation.y + tw); qc.setFromAxisAngle(side, .045 + this.crouch * .35); const w = qa.clone().multiply(o.quaternion); w.premultiply(qb).premultiply(qc).premultiply(qt); o.quaternion.copy(qa.invert().multiply(w)); o.updateMatrixWorld(true) }
+    /* eyes stay on the ball */
+    if (this.look) { /* and hold where it was struck for a moment */ if (!this.eye) this.eye = this.look.clone(); if (!(sw && sw.t > sw.D - .01 && sw.t < sw.D + .13)) this.eye.lerp(this.look, 1 - Math.exp(-22 * dt)); const h = b.Head, p = h.getWorldPosition(V()), d = this.eye.clone().sub(p).normalize(); h.parent.getWorldQuaternion(qa); const cur = V(0, 0, 1).applyQuaternion(qa); qb.setFromUnitVectors(cur, d); const ang = 2 * Math.acos(clamp(Math.abs(qb.w), 0, 1)); if (ang > 1.0) qb.slerp(new T.Quaternion(), 1 - 1.0 / ang); h.quaternion.copy(qa.clone().invert().multiply(qb.multiply(qa))) }
+    this.root.updateMatrixWorld(true);
+    /* right hand closes around the handle, and the racket goes where the palm really is */
+    const D = this.dirW(this.pose.d), H = goal, two = this.side < 0 || (!this.side && !this.swing), out = (this.stand ? V(.8, -.65, .05) : this.side < 0 ? V(.30, -1, .10) : V(.55, -.8, .25)).applyAxisAngle(UP, this.pose.y); const hp = this.grasp('Right', H, D, this.dirW(out)); this.curl('Right', 1);
+    const N = this.dirW(this.pose.n); N.addScaledVector(D, -N.dot(D)).normalize(); const X = V().crossVectors(D, N); this.racket.quaternion.setFromRotationMatrix(m4.makeBasis(X, D, N)); this.racket.position.copy(hp).addScaledVector(D, .02); this.sweet.copy(hp).addScaledVector(D, .46);
+    /* left hand: above the right one for backhands and while waiting, balancing on forehands */
+    let lt; if (this.side === 2 || (this.swing?.smash && this.swing.t < this.swing.D * .7)) lt = this.toWorld(V(-.16, 1.96, -.34)); else if (this.side === 3) lt = this.toWorld(this.want === POSE.cheer ? V(-.36, 1.22, -.34) : V(-.30, .84, -.06)); else { const f = this.swing ? clamp((this.swing.t - this.swing.D * .3) / .25, 0, 1) : 0; lt = this.toWorld(V(.10, 1.26, -.52).lerp(V(-.30, 1.20, -.16), f)) }
+    this.lf = this.lf || lt.clone(); if (two && this.hold > .98) this.lf.copy(this.lh || lt); else this.lf.lerp(lt, 1 - Math.exp(-12 * dt)); this.hold = clamp(this.hold + (two ? dt / .12 : -dt / .16), 0, 1); const g = this.hold * this.hold * (3 - 2 * this.hold), grip = hp.clone().addScaledVector(D, .098), aim = this.lf.clone().lerp(grip, g), pole = this.dirW(V(-.6, -.8, .15).applyAxisAngle(UP, this.pose.y));
+    this.lh = this.grasp('Left', aim, D, pole, g); this.curl('Left', .30 + .70 * g);
+    /* blinking, and hair that swings */
+    this.blink -= dt; if (this.blink < 0) this.blink = 1.6 + Math.random() * 3.4; this.u.uBlink.value = this.blink < .14 ? Math.sin(this.blink / .14 * Math.PI) : 0;
+    if (this.tail && dt > 0) { const p = b.Head.getWorldPosition(V()), v = this.headAt ? p.clone().sub(this.headAt).divideScalar(dt) : V(); this.headAt = p; v.applyQuaternion(b.Head.getWorldQuaternion(qa).invert()); const w = this.swish, h = Math.min(dt, .03), f = (i, to) => { w[i + 2] += ((to - w[i]) * 130 - w[i + 2] * 11) * h; w[i] = clamp(w[i] + w[i + 2] * h, -.9, .9) }; f(0, clamp(v.z * .10 - v.y * .10, -.15, .7)); f(1, clamp(v.x * -.12, -.6, .6)); this.tail.rotation.set(w[0], 0, w[1]) }
+  }
+  /* Footwork. While standing or hitting, each foot stays planted on the court until the body needs it somewhere else, then it takes a real step.
+     Running blends back to the motion-captured legs. fx, fz are in the player's own space: x to the right, -z toward the net */
+  step(legs, dt) {
+    const sw = this.swing, w = ease(.30, .75, this.run), s = this.side, hit = s === 1 || s === -1, g = s === -1 ? -1 : 1, t = sw ? sw.t : 0, D = sw ? sw.D : 1, air = Math.max(0, this.root.position.y), base = this.s > 0 ? Math.PI : 0; const want = {};
+    for (const n of ['Left', 'Right']) { const q = n === 'Right' ? 1 : -1, lead = q !== g; let x = q * .23, z = q * .015, y = -q * .22, heel = 0;
+      if (hit || sw?.smash || s === 2) { if (lead) { const go = sw ? 1 : 0; x = -g * (go ? .10 : .13); z = go ? -.33 : -.10; y = -g * (go ? .38 : .75); if (sw && t > D + .24) { x = -g * .20; z = -.18; y = -g * .2 } } else { x = g * .25; z = .17; y = -g * 1.0; if (sw) { heel = .75 * ease(D * .55, D + .10, t); if (t > D + .13) { x = g * .24; z = -.08; y = -g * .15; heel = .25 } } } }
+      want[n] = { x, z, y, heel, lead } }
+    for (const l of legs) { const f = this.feet[l.n], o = want[l.n], to = this.toWorld(V(o.x, 0, o.z)), ty = base + o.y, h = l.p.y - air; if (!f.p || f.p.distanceTo(this.pos) > 1.6) { f.p = l.p.clone().setY(0); f.y = l.y; f.t = 1; f.h = 0 }
+      else if (w > .3) { /* running: follow the running legs, so stopping starts from where the foot really is */ const k = 1 - Math.exp(-9 * dt); f.p.x += (l.p.x - f.p.x) * k; f.p.z += (l.p.z - f.p.z) * k; f.y += (l.y - f.y) * k; f.t = 1; f.h = damp(f.h, 0, 24, dt) }
+      else { /* steps are quick in a stroke, and otherwise one foot at a time */ const other = this.feet[l.n === 'Left' ? 'Right' : 'Left'], off = Math.hypot(to.x - f.p.x, to.z - f.p.z), far = off > (sw ? .07 : .12) || Math.abs(f.y - ty) > .45; if (f.t >= 1 && far && (sw || other.t > .8 || off > .45)) { f.t = 0; f.from = f.p.clone(); f.y0 = f.y; f.d = sw ? clamp(D * .85, .10, .19) : .20; f.up = .035 + Math.min(.05, off * .14) }
+        if (f.t < 1) { f.t = Math.min(1, f.t + dt / f.d); const k = f.t * f.t * (3 - 2 * f.t); f.p.lerpVectors(f.from, to, k).setY(0); f.y = f.y0 + (ty - f.y0) * k; f.h = Math.sin(f.t * Math.PI) * f.up } else f.h = 0 }
+      f.heel = damp(f.heel || 0, o.heel, 16, dt); const pitch = f.heel + f.h * 3, p = f.p.clone(); p.y = h + air + f.h + Math.sin(pitch) * .115; p.add(V(0, 0, Math.sin(pitch) * .03).applyAxisAngle(UP, f.y)); if (air > .03 && sw?.smash && !o.lead) { const k = Math.min(1, air / .22); p.add(this.dirW(V(0, .22 * k, .26 * k))) }
+      const q = new T.Quaternion().setFromAxisAngle(V(1, 0, 0).applyAxisAngle(UP, f.y), pitch * (1 - w)).multiply(qa.setFromAxisAngle(UP, f.y - l.y)).multiply(l.q); l.q.copy(q.slerp(l.q, w)); l.p.lerpVectors(p, l.p, w); l.y += (f.y - l.y) * .6 * (1 - w) }
+    /* the weight starts over the back foot and moves onto the front one */
+    const A = legs[0], C = legs[1], back = g > 0 ? C : A, front = g > 0 ? A : C, k = sw ? ease(D * .35, D + .10, t) : hit ? .22 : .5, m = back.p.clone().lerp(front.p, .15 + .72 * k).sub(this.pos).multiplyScalar(.62 * (1 - w)); this.shift.x = damp(this.shift.x, clamp(m.x, -.22, .22), 14, dt); this.shift.z = damp(this.shift.z, clamp(m.z, -.22, .22), 14, dt)
+  }
+  curl(S, k) { const q = S === 'Right' ? 1 : -1; for (const f of FINGERS) for (let i = 1; i < 4; i++) this.b[S + 'Hand' + f + i].rotation.z = q * k * (i === 1 ? .95 : 1.18); this.b[S + 'HandThumb1'].rotation.set(.85 * k, 0, q * .05 * k); this.b[S + 'HandThumb2'].rotation.set(0, q * .15 * k, -q * .45 * k); this.b[S + 'HandThumb3'].rotation.set(0, q * .2 * k, -q * .55 * k) }
+  /* put the palm on point P of a handle running along D. Returns where the palm ended up. g: 1 grips, 0 leaves the hand relaxed */
+  grasp(S, P, D, pole, g = 1) {
+    const q = S === 'Right' ? 1 : -1, b = this.b, up = b[S + 'Arm'], mid = b[S + 'ForeArm'], end = b[S + 'Hand'], sh = b[S + 'Shoulder'];
+    /* the shoulder blade slides forward when the ball is a long reach away */
+    { const a = up.getWorldPosition(V()), o = sh.getWorldPosition(V()), d = P.clone().sub(a), need = clamp((d.length() - .42) / .22, 0, 1), s = a.sub(o).normalize(); qb.setFromUnitVectors(s, d.normalize()); const ang = 2 * Math.acos(clamp(Math.abs(qb.w), 0, 1)), lim = .62 * need; if (ang > 1e-3 && lim > 0) { qc.identity().slerp(qb, Math.min(1, lim / ang)); sh.parent.getWorldQuaternion(qa); const w = qa.clone().multiply(sh.quaternion).premultiply(qc); sh.quaternion.copy(qa.invert().multiply(w)); sh.updateMatrixWorld(true) } }
+    const W = P.clone(), palm = V(); { const a = up.getWorldPosition(V()); W.addScaledVector(a.sub(P).normalize(), .07) }
+    for (let k = 0; k < 4; k++) {
+      this.ik(up, mid, end, W, pole, V(-q, 0, 0), V(0, q, 0)); const fw = mid.getWorldQuaternion(new T.Quaternion()), fd = V(-q, 0, 0).applyQuaternion(fw), c = clamp(fd.dot(D), -1, 1), f = fd.clone().addScaledVector(D, -c); if (f.lengthSq() < .003) f.set(0, -1, 0).addScaledVector(D, D.y); f.normalize();
+      /* the handle runs across the palm at a slant, so the wrist never has to bend a full right angle */
+      const t = clamp(Math.asin(c), -.25, .62), F = f.clone().multiplyScalar(Math.cos(t)).addScaledVector(D, Math.sin(t)), z = D.clone().multiplyScalar(Math.cos(t)).addScaledVector(f, -Math.sin(t)), x = F.clone().multiplyScalar(-q), y = V().crossVectors(z, x), Q = new T.Quaternion().setFromRotationMatrix(m4.makeBasis(x, y, z)), L = fw.clone().invert().multiply(Q); if (g < 1) L.slerp(new T.Quaternion(), 1 - g);
+      /* the forearm takes most of the twist, as real ones do */
+      let a = 2 * Math.atan2(L.x, L.w); if (a > Math.PI) a -= 2 * Math.PI; if (a < -Math.PI) a += 2 * Math.PI; mid.quaternion.multiply(roll(qc, a * .6)); end.quaternion.copy(roll(qc, -a * .6)).multiply(L); mid.updateMatrixWorld(true);
+      const hq = end.getWorldQuaternion(new T.Quaternion()); palm.copy(end.getWorldPosition(V())).addScaledVector(V(-q, 0, 0).applyQuaternion(hq), .084).addScaledVector(V(0, -1, 0).applyQuaternion(hq), .032); if (k < 3) W.add(P).sub(palm)
+    } return palm
+  }
+  /* two-bone reach. dir0 / n0 describe the limb in its rest pose */
+  ik(up, mid, end, target, pole, dir0, n0) {
+    const A = up.getWorldPosition(V()), l1 = mid.position.length() * .01 * this.k, l2 = end.position.length() * .01 * this.k, d = target.clone().sub(A); let L = d.length(); const max = (l1 + l2) * .995; if (L > max) L = max; if (L < .08) L = .08; d.normalize(); const p = pole.clone().addScaledVector(d, -pole.dot(d)); if (p.lengthSq() < 1e-4) p.set(0, 1, 0).addScaledVector(d, -d.y); p.normalize();
+    const a = (l1 * l1 - l2 * l2 + L * L) / (2 * L), h = Math.sqrt(Math.max(0, l1 * l1 - a * a)), E = d.clone().multiplyScalar(a).addScaledVector(p, h), F = d.clone().multiplyScalar(L).sub(E).normalize(), n = V().crossVectors(p, d).normalize(); E.normalize(); const r0 = basis(dir0, n0, new T.Quaternion()).invert();
+    basis(E, n, qb).multiply(r0); up.parent.getWorldQuaternion(qa).invert(); up.quaternion.copy(qa.multiply(qb)); const top = this.b[up.name + 'Top']; if (top) { const hang = qc.setFromAxisAngle(V(0, 0, 1), -Math.sign(dir0.x) * LEAN), way = dir0.clone().applyQuaternion(hang); top.quaternion.setFromUnitVectors(way, dir0.clone().applyQuaternion(up.quaternion)).multiply(hang); top.updateMatrixWorld(true) } const wu = qb.clone(); basis(F, n, qb).multiply(r0); mid.quaternion.copy(wu.invert().multiply(qb)); up.updateMatrixWorld(true)
+  }
+}

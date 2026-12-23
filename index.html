@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tennis</title>
+<meta name="description" content="A 3D tennis game in your browser. Rally, play a match, or win a tournament to unlock new places to play.">
+<meta property="og:title" content="Tennis"><meta property="og:description" content="A 3D tennis game in your browser. Rally, play a match, or win a tournament to unlock new places to play."><meta property="og:type" content="website"><meta name="theme-color" content="#2a68b8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23dcf02a'/%3E%3Cpath d='M5 6c6 5 6 15 0 20M27 6c-6 5-6 15 0 20' fill='none' stroke='%23fff' stroke-width='2.6'/%3E%3C/svg%3E">
+<meta name="claude:search" content="An interactive tennis page in two halves. One is a 3D exploded view of a racket: pull it into eight parts, tap a part to run an experiment on it, and customize its colors and model. The other is a realistic 3D tennis game seen from behind your player on a sunny outdoor court: run to the ball, press Space to time the swing, and score points against an opponent. Also known as a racquet teardown, tennis simulator or tennis game.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@600;700;800&display=swap">
+<style>
+:root{color-scheme:light;--court:#2a68b8;--deep:#123a78;--ink:#0d2348;--mute:#4a5f82;--ball:#dcf02a;--clay:#e8472b;--line:#fff;--soft:#e8eff9;--side:clamp(400px,37vw,560px);--pad:clamp(22px,2.4vw,36px)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--court);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.num{font-family:"Barlow Semi Condensed","Arial Narrow",sans-serif;line-height:1.05;margin:0}
+p{margin:0}
+button,input{font:inherit;color:inherit}
+button{min-height:44px;border:0;border-radius:6px;cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--ball);outline-offset:2px;box-shadow:0 0 0 6px var(--ink)}
+[hidden]{display:none!important}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:44px;background:none;margin:0;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:var(--track,#b9cbe6)}
+input[type=range]::-moz-range-track{height:8px;border-radius:4px;background:var(--track,#b9cbe6)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:30px;margin-top:-11px;border-radius:50%;background:var(--ball);border:3px solid var(--ink)}
+input[type=range]::-moz-range-thumb{width:25px;height:25px;border-radius:50%;background:var(--ball);border:3px solid var(--ink)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.app{display:grid;grid-template-columns:minmax(0,1fr) var(--side);height:100%;min-height:600px}
+.stage{position:relative;overflow:hidden;background:var(--court)}
+.stage>svg{position:absolute;inset:0;width:100%;height:100%}
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:pan-y;cursor:grab}
+#gl.hit{cursor:crosshair}
+.top{position:absolute;left:24px;right:24px;top:20px;color:#fff;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;pointer-events:none}
+.top h1{font-size:clamp(30px,4.2vw,50px);font-weight:800;max-width:9em;text-wrap:balance}
+.top>div{display:flex;gap:8px;pointer-events:auto;flex:none}
+.top button{background:var(--deep);color:#fff;width:44px;padding:0;display:grid;place-items:center}#snd[aria-pressed=true] .off,#snd[aria-pressed=false] .on{display:none}
+.stage{container-type:inline-size}
+@container(max-width:640px){.top h1{font-size:clamp(17px,5cqw,32px)!important;max-width:none;white-space:nowrap;line-height:44px}}
+.dock{position:absolute;left:24px;right:24px;bottom:18px;background:var(--deep);color:#fff;border-radius:10px;padding:8px 18px 4px;max-width:620px;margin:auto;--track:#6f97d0}
+.dock label{display:flex;justify-content:space-between;font-weight:600;font-size:15px}
+#zooms{position:absolute;right:24px;top:50%;transform:translateY(-50%);display:grid;gap:6px;z-index:2}#zooms button{width:52px;min-height:52px;padding:0;display:grid;place-items:center;background:var(--deep);color:#fff;font-weight:600}.app:not(.dressing) #zooms [data-k=fit]{display:none}#zooms button:hover{background:var(--ink)}@media(max-width:860px){#zooms{right:12px}#zooms button{width:46px;min-height:46px}}
+#tags button{position:absolute;left:0;top:0;min-height:32px;padding:3px 10px;background:#fff;color:var(--ink);font-weight:600;font-size:14px;white-space:nowrap;border-radius:4px;will-change:transform}
+#tags button:hover{background:var(--ball)}
+#lines{pointer-events:none}
+#wait{position:absolute;inset:auto 0 50%;text-align:center;color:#fff;font-weight:600}
+</style>
+<main class="app">
+<section class="stage" aria-label="3D racket">
+  <svg viewBox="0 0 1000 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <rect width="1000" height="800" fill="#2a68b8"/>
+    <path d="M-60 560 1060 250V-20H-60Z" fill="#2f73c9"/>
+    <path d="M-60 560 1060 250" stroke="#fff" stroke-width="16"/>
+    <path d="M330 452 520 1010" stroke="#fff" stroke-width="11"/>
+    <path d="M810 -60 906 293" stroke="#fff" stroke-width="11"/>
+  </svg>
+  <canvas id="gl" role="img" aria-label="A tennis racket in 3D. Use the part buttons and sliders to explore it."></canvas>
+  <canvas id="wear" hidden role="img" aria-label="Your player. Drag to turn around."></canvas>
+  <svg id="lines" aria-hidden="true"></svg>
+  <div id="tags"></div>
+  <p id="wait">Stringing the racket…</p>
+  <div class="top"><h1 id="ttl">Tennis racket, taken apart</h1><div><button id="snd" aria-pressed="true" aria-label="Sound" title="Sound"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="on" d="M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/><path class="off" d="M17 9.5l5 5m0-5l-5 5"/></svg></button><button id="reset" aria-label="Reset view" title="Reset view"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.6-5.9L4 8.5M4 4v4.5h4.5"/></svg></button></div></div>
+  <div id="zooms" role="group" aria-label="Zoom"><button data-k="in" aria-label="Zoom in" title="Zoom in"><svg viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button><button data-k="out" aria-label="Zoom out" title="Zoom out"><svg viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 12h14"/></svg></button><button data-k="fit">Fit</button></div>
+  <div class="dock" id="dock"><label for="ex"><span>Pull it apart</span><span id="exv">70%</span></label><input id="ex" type="range" min="0" max="100" value="70"></div>
+</section>
+<style>
+.panel{background:#fff;display:flex;flex-direction:column;overflow-y:auto}
+.modes{display:grid;grid-template-columns:1fr 1fr 1fr;flex:none;gap:4px;padding:5px;margin:24px var(--pad) 0;background:var(--soft);border-radius:12px}
+.modes button{border-radius:8px;min-height:46px;background:none;font-weight:600;font-size:16px;padding:0 6px}
+.modes button:hover{background:#d6e2f4}.modes button[aria-pressed=true]{background:var(--ball)}
+.modes button:focus-visible,.parts button:focus-visible{outline-offset:-3px;box-shadow:none;outline-color:var(--ink)}
+.parts{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:28px var(--pad) 0}
+.parts button{background:var(--soft);text-align:left;padding:0 16px;min-height:48px;border-radius:8px;font-weight:600;font-size:15px}
+.parts button[aria-pressed=true]{background:var(--ink);color:#fff}
+.body{padding:28px var(--pad) 40px;display:grid;gap:26px;align-content:start}
+.body h2{font-size:38px;font-weight:800}.body h3{font-size:19px;font-weight:700}
+.fx{display:grid;gap:6px}
+.fx div{display:grid;grid-template-columns:64px 1fr;gap:10px;align-items:center;font-weight:600;font-size:15px}
+.fx i{display:block;height:12px;background:var(--soft);border-radius:2px;overflow:hidden}
+.fx b{display:block;height:100%;background:var(--court)}
+.fx .max b{background:var(--clay)}
+.lab{background:var(--soft);border-radius:12px;padding:20px;display:grid;gap:14px}
+.lab h3{font-size:21px;font-weight:700}
+.lab label{display:flex;justify-content:space-between;gap:10px;font-weight:600}
+.lab p{font-size:15px}
+.lab .go{background:var(--ink);color:#fff;font-weight:600;padding:0 18px}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}
+.seg button{background:#fff;font-weight:600;padding:0 8px;min-height:48px;border-radius:8px}.seg button:not([aria-pressed=true]):not(:disabled):hover,.parts button:not([aria-pressed=true]):hover,.pk button:not([aria-pressed=true]):hover{background:#d6e2f4!important}
+.seg button[aria-pressed=true]{background:var(--ink);color:#fff}
+.small{font-size:14px;color:var(--mute)}
+.frac{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;font-size:.72em;line-height:1.1;margin-left:.18em}
+.frac span:first-child{border-bottom:1.5px solid}
+.oct{width:min(100%,230px);margin:auto;display:block}
+.oct g{cursor:pointer}.oct text{font:600 15px Barlow,sans-serif;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.oct g:focus-visible{outline:none}.oct g:focus-visible path{stroke:var(--clay);stroke-width:4}
+.sw{display:flex;flex-wrap:wrap;gap:10px}.sw button{width:44px;height:44px;border-radius:50%;background:var(--c);border:2px solid #b9cbe6;padding:0}.sw button[aria-pressed=true]{border:3px solid #fff;box-shadow:0 0 0 3px var(--ink)}.swrow{display:grid;gap:12px}#greset{background:none;font-weight:600;text-decoration:underline;justify-self:start}
+kbd{font:700 .86em/1 Barlow,system-ui,sans-serif;background:#fff;color:var(--ink);border-radius:5px;padding:.32em .5em;box-shadow:0 2px 0 rgba(5,20,50,.45)}
+#wear{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:pan-y;cursor:grab}
+.tabs2{margin-bottom:2px}.tabs2 button{background:var(--soft);min-height:48px;font-size:17px}
+.pk{display:grid;grid-template-columns:1fr 1fr;gap:8px}.pk button{border-radius:8px;min-height:48px;background:var(--soft);text-align:left;padding:0 14px;font-weight:600;font-size:14.5px;line-height:1.15;display:flex;align-items:center;gap:9px}.pk button[aria-pressed=true]{background:var(--ink);color:#fff}.pk i{flex:none;width:18px;height:18px;border-radius:50%;background:var(--c);border:2px solid #b9cbe6}.pk button[aria-pressed=true] i{border-color:#fff}
+.any{position:relative;width:44px;height:44px;border-radius:50%;background:conic-gradient(#e8472b,#f2cf2f,#2f9e55,#1ba7a6,#2b6fd0,#7d4cc9,#ef6aa8,#e8472b);overflow:hidden;border:2px solid #b9cbe6;cursor:pointer}.any input{position:absolute;inset:-8px;width:200%;height:200%;opacity:0;cursor:pointer}.any.on{border:3px solid #fff;box-shadow:0 0 0 3px var(--ink)}.any:focus-within{outline:3px solid var(--ball);box-shadow:0 0 0 6px var(--ink)}
+.body>.seg button{background:var(--soft)}.body>.seg button[aria-pressed=true]{background:var(--ink)}
+@media(max-width:860px){.app.dressing .stage{position:sticky;top:0;z-index:3;height:44svh;min-height:240px}}
+.wrap3{grid-auto-flow:row;grid-template-columns:repeat(3,1fr)}.swrow .seg button{background:var(--soft)}.swrow .seg button[aria-pressed=true]{background:var(--ink)}
+#toast{position:fixed;left:50%;top:20px;transform:translateX(-50%);z-index:40;background:var(--ink);color:var(--ball);font-weight:600;border-radius:8px;padding:12px 20px;box-shadow:0 6px 24px rgba(5,20,50,.4);animation:pm 2.6s forwards}
+.gun{background:var(--ink);color:var(--ball);border-radius:10px;padding:16px 18px;display:flex;justify-content:space-between;align-items:end;gap:12px}
+.gun .num{font-size:92px;font-weight:800;line-height:.8;font-variant-numeric:tabular-nums}
+.gun dl{margin:0;display:grid;grid-template-columns:auto auto;gap:2px 12px;color:#fff;font-size:15px}
+.gun dd{margin:0;font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
+#verdict{min-height:4.5em}
+@media(max-width:860px){
+ .app{grid-template-columns:minmax(0,1fr);height:auto;min-height:0}
+ .stage{height:min(66svh,640px);min-height:430px}
+ .panel{overflow:visible}
+ .top{left:16px;right:16px;top:14px}.dock{left:12px;right:12px;bottom:12px}
+ .modes{margin:16px 16px 0}.parts{padding:18px 16px 0}.body{padding:22px 16px 36px;gap:22px}
+}
+@media(min-width:620px) and (max-width:860px){.parts{grid-template-columns:repeat(4,1fr)}}
+@media(max-width:420px){#tags button{font-size:13px;padding:2px 7px;min-height:28px}}
+</style>
+<aside class="panel">
+  <div class="modes"><button id="mP">Play</button><button id="mH" aria-pressed="false">Customize</button><button id="mA" aria-pressed="true">Take it apart</button></div>
+  <div class="parts" id="parts"></div>
+  <div class="body" id="body" aria-live="off"></div>
+</aside>
+</main>
+<style>
+#play{position:fixed;inset:0;z-index:20;background:#8fb0d2;color:#fff;overflow:hidden;user-select:none;-webkit-user-select:none}
+#pgl{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#pload{position:absolute;inset:0;display:grid;place-items:center;background:var(--deep);font-weight:600;font-size:18px;text-align:center;padding:24px}
+#pmenu{position:absolute;left:clamp(12px,5vw,64px);top:50%;transform:translateY(-50%);width:min(390px,calc(100vw - 24px));max-height:calc(100% - 24px);overflow:auto;background:#fff;color:var(--ink);border-radius:14px;padding:18px 20px;display:grid;gap:22px}
+#pmenu h2{font-size:38px;font-weight:800}.grp{display:grid;gap:12px}
+#pmenu .go{background:var(--ball);font-weight:600;font-size:19px;min-height:56px}
+#pmenu #pgo{position:sticky;bottom:0;border-radius:10px;box-shadow:0 0 0 14px #fff,0 24px 0 14px #fff;z-index:1}#pmenu #pgo:hover{background:#e8fa4a}
+@media(max-height:560px) and (max-width:860px){#pmenu{padding:14px 20px;gap:14px}#pmenu h2{font-size:26px}#pmenu .go{min-height:46px}}
+#pmenu .seg button{background:var(--soft)}#pmenu .seg button[aria-pressed=true]{background:var(--ink)}
+#pplaces{grid-auto-flow:row;grid-template-columns:1fr 1fr 1fr}#pplaces button{font-size:15.5px;padding:0 4px}summary{font-weight:600;cursor:pointer;min-height:32px}
+#pmenu dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:15px}#pmenu dt{font-weight:600}#pmenu dd{margin:0}
+#presult{background:var(--ink);color:#fff;border-radius:12px;padding:18px 20px;display:grid;gap:14px}#pmenu #pstats{grid-template-columns:repeat(4,auto);justify-content:space-between;gap:0 12px}#pmenu #pstats div{display:grid}#pmenu #pstats dt{order:2;font-size:14px;font-weight:500;color:#c5d5ee}#pmenu #pstats dd{font:800 28px/1.1 "Barlow Semi Condensed","Arial Narrow",sans-serif;color:var(--ball);font-variant-numeric:tabular-nums}
+#pmenu .opts{display:flex;flex-wrap:wrap;gap:4px 22px}.opts label{display:flex;gap:8px;align-items:center;min-height:44px;font-weight:600;cursor:pointer}.opts input{width:20px;height:20px;accent-color:var(--ink)}
+#pquit{background:none;font-weight:600;text-decoration:underline}
+#pmenu #pnav{margin:0}#pnav button{font-size:15px;min-height:44px}#padmin{background:var(--ink);color:#fff;border-radius:8px;padding:6px 6px 6px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:15px;font-weight:600}#padmin button{background:#fff;color:var(--ink);font-weight:600;padding:0 14px}#pover:focus{outline:none;box-shadow:none}
+#pplaces button:disabled{color:var(--mute);background:none;border:1px solid #c9d6ea;cursor:default}#pplaces svg{margin-right:5px;vertical-align:-1px}@media(max-width:520px){#pmenu #pplaces button{font-size:13px;padding:0 2px;white-space:nowrap}#pplaces svg{width:9px;margin-right:3px}}#pmenu #plock{font-size:14.5px;color:var(--mute)}
+#pprize{background:var(--ball);border-radius:8px;padding:12px 14px 14px;display:grid;gap:10px}#pprize p{font-weight:600}#ppick{grid-auto-flow:row;grid-template-columns:repeat(auto-fit,minmax(112px,1fr))}#pmenu #ppick button{background:#fff}
+#pbracket{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}#pbracket>div,#pbracket>div>div{display:flex;flex-direction:column;gap:6px}#pbracket>div>div{flex:1;justify-content:space-around}#pbracket h3{font-size:15px;font-weight:700}
+#pbracket p{background:var(--soft);border-left:3px solid var(--court);font-size:14px;line-height:1.5}#pbracket span{display:flex;justify-content:space-between;padding:0 8px}#pbracket b{font-weight:500}#pbracket i{font-style:normal;font-variant-numeric:tabular-nums}
+#pbracket .won b,#pbracket .won i{font-weight:700}#pbracket .lost{color:var(--mute)}#pbracket .me{background:var(--ink);color:#fff}#pbracket .me.lost{background:var(--mute)}
+#phud{pointer-events:none;position:absolute;inset:0}#phud button{pointer-events:auto}
+.board{position:absolute;left:16px;top:16px;background:var(--ink);border-radius:6px;overflow:hidden;font-weight:600;font-size:15px;border-collapse:collapse}
+.board td{padding:5px 12px;font-variant-numeric:tabular-nums}.board td:nth-child(2){background:#1d3a6b;text-align:center}.board td:nth-child(3){background:var(--ball);color:var(--ink);min-width:44px;text-align:center}
+.info{position:absolute;right:136px;top:16px;display:flex;gap:8px;align-items:stretch}.info>div{background:rgba(13,35,72,.88);border-radius:6px;padding:4px 12px;font-size:13px;text-align:center;line-height:1.25}.info b{display:block;font:700 24px/1.05 "Barlow Semi Condensed","Arial Narrow",sans-serif;font-variant-numeric:tabular-nums}
+#ppause{position:absolute;right:16px;top:16px;z-index:2;height:46px;min-width:108px;background:rgba(13,35,72,.92);color:#fff;padding:0 14px;display:flex;align-items:center;justify-content:center;gap:9px;font-weight:600;font-size:16px}#ppause:hover{background:var(--ink)}
+#pesc{position:absolute;left:0;right:0;top:40%;margin:0;text-align:center;pointer-events:none;font:800 clamp(30px,5.4vw,60px)/1.1 "Barlow Semi Condensed","Arial Narrow",sans-serif;text-shadow:0 2px 14px rgba(5,20,50,.7);animation:esc 1.9s forwards}
+@keyframes esc{0%{opacity:0;transform:scale(.85)}7%{opacity:1;transform:none}72%{opacity:1;transform:none}100%{opacity:0;transform:translate(38vw,-36vh) scale(.25)}}
+#pmsg{position:absolute;left:0;right:0;top:17%;text-align:center;font:800 clamp(30px,5vw,54px)/1 "Barlow Semi Condensed","Arial Narrow",sans-serif;margin:0;text-shadow:0 2px 10px rgba(5,20,50,.55);animation:pm 1.5s forwards}
+#pmsg.good{color:var(--ball)}#pmsg.bad{color:#ffd9d0}
+@keyframes pm{0%{opacity:0;transform:scale(.8)}10%{opacity:1;transform:none}70%{opacity:1}100%{opacity:0}}
+.hit{position:absolute;right:20px;bottom:28px;width:92px;height:92px;padding:0;border-radius:50%;background:var(--ball);color:var(--ink);font-weight:600;font-size:18px;display:none;touch-action:none}#ppow,#pdrop{width:70px;height:70px;font-size:16px;background:#fff}#plob{width:70px;height:70px;font-size:16px;background:#fff;right:31px;bottom:213px}#ppow{right:31px;bottom:134px}#pdrop{right:126px;bottom:39px}
+#pmenu p{margin:0;font-size:15px}#pmenu #pover{font-size:20px;font-weight:700}.srv{color:var(--ball);font-style:normal;font-size:11px;vertical-align:2px}
+#phint{position:absolute;left:0;right:0;top:calc(17% + 64px);margin:0;padding:0 12px;text-align:center;font-weight:600;font-size:18px;text-shadow:0 1px 6px rgba(5,20,50,.8)}
+#pjoy{position:absolute;width:108px;height:108px;margin:-54px 0 0 -54px;border-radius:50%;background:rgba(255,255,255,.18);border:2px solid rgba(255,255,255,.55);display:grid;place-items:center}#pjoy i{width:46px;height:46px;border-radius:50%;background:#fff}
+.touch,.tapmsg{display:none!important}@media(pointer:coarse){.tapmsg{display:inline!important}.hit{display:block}.keys{display:none!important}.touch{display:grid!important}}
+@media(max-width:520px){.info{top:92px;right:auto;left:16px}#ppause{min-width:84px}#pmsg{top:24%}}
+#pesc kbd{text-shadow:none}#pplaces button{white-space:nowrap}#pplaces button:not([aria-pressed=true]):disabled{font-size:14px}#play:has(#pmenu:not([hidden])) #ppause{display:none}
+#pmenu h3{font-size:19px;font-weight:700}#pmenu #pbracket h3{font-size:15px;margin:0}#pkeygo{background:none;font-weight:600;text-decoration:underline;padding:0;margin-top:10px}#pquitask{background:var(--soft);border-radius:12px;padding:16px 18px 18px;display:grid;gap:10px}#pmenu #pquitask p{font-weight:600}#pmenu #pquitask button{background:#fff}#pmenu kbd,#pkeys kbd{background:#fff;box-shadow:0 2px 0 #b9cbe6;white-space:nowrap}
+#pmenu dl.keys{grid-template-columns:repeat(auto-fit,minmax(168px,1fr));gap:20px 24px}#pmenu dl.keys div{display:grid;gap:7px;align-content:start}#pmenu dl.keys dt{display:flex;flex-wrap:wrap;align-items:center;gap:5px;font-weight:500;color:var(--mute);min-height:28px}#pmenu dl.keys div:first-child{grid-column:1/-1}#pmenu dl.keys b{display:block;font-weight:600}#pmenu dl.keys dd{line-height:1.4}
+#pmenu details{background:var(--soft);border-radius:12px;padding:0 18px}#pmenu details[open]{padding-bottom:20px}#pmenu summary{display:flex;align-items:center;justify-content:space-between;min-height:54px;list-style:none;font:700 19px/1 "Barlow Semi Condensed","Arial Narrow",sans-serif}#pmenu summary::-webkit-details-marker{display:none}#pmenu summary::after{content:"";width:9px;height:9px;border:solid var(--ink);border-width:0 2.5px 2.5px 0;transform:translateY(-3px) rotate(45deg)}#pmenu details[open] summary::after{transform:translateY(2px) rotate(-135deg)}#pmenu details[open] summary{margin-bottom:8px}
+#pkeyset{display:grid;gap:8px;margin-top:14px}#pkeyset div{display:grid;grid-template-columns:1fr minmax(84px,108px) minmax(84px,108px);gap:8px;align-items:center;font-weight:600;font-size:15px}#pkeyset button{background:#fff;font-weight:700;font-size:14px;padding:0 4px;white-space:nowrap}#pkeyset .none{background:none;border:1px dashed #9fb3d1;color:var(--mute);font-weight:600}#pkeyset .ask{background:var(--ball)}#pmenu #pknote{font-size:14px;min-height:1.4em;margin-top:8px}#pkreset{background:none;font-weight:600;text-decoration:underline;padding:0}#pmenu .keys h3{margin:4px 0 4px}
+#pkeys{position:absolute;left:16px;bottom:16px;display:grid;gap:6px}#pkeys button{display:grid;grid-template-columns:auto auto 1fr;align-items:center;gap:9px;min-height:40px;padding:0 14px 0 8px;background:rgba(13,35,72,.88);color:#fff;font-weight:600;font-size:16px;text-align:left}#pkeys button:hover{background:var(--ink)}#pkeys span{min-width:52px;text-align:center}#pkeys kbd{color:var(--ink);background:#fff;display:inline-block}#pkeys b{display:none;font-weight:700}#pkeys.lob [data-v=lob]{background:var(--ball);color:var(--ink)}#pkeys.lob b{display:inline}#plob.now{background:var(--ball);box-shadow:0 0 0 5px rgba(220,240,42,.45)}
+/* on a big screen the menu is the same right-hand panel as on the other two pages */
+@media(min-width:861px){#pmenu{left:auto;right:0;top:0;bottom:0;transform:none;width:var(--side);max-height:none;border-radius:0;padding:24px var(--pad);gap:28px;align-content:start;grid-auto-rows:max-content}#pnav button{min-height:46px;font-size:16px}}
+@media(prefers-reduced-motion:reduce){#pmsg{opacity:1}#pesc{display:none}}
+</style>
+<section id="play" hidden aria-label="Rally game">
+  <canvas id="pgl" aria-label="Tennis court seen from behind your player"></canvas>
+  <button id="ppause" hidden><kbd class="keys">Esc</kbd><span>Menu</span></button>
+  <p id="pesc" hidden><span class="keys"><kbd>Esc</kbd> to pause or leave</span><span class="tapmsg">Tap Menu to pause or leave</span></p>
+  <div id="phud" hidden>
+    <table class="board" id="pboard"><tr><td>You <i id="v0" class="srv">●</i></td><td id="g0">0</td><td id="s0">0</td></tr><tr><td><span id="pname">Opponent</span> <i id="v1" class="srv">●</i></td><td id="g1">0</td><td id="s1">0</td></tr></table>
+    <div class="info"><div><b id="prally">0</b>rally</div><div id="pbestbox"><b id="pbest">0</b>best</div><div><b id="pmph">--</b>mph</div></div>
+    <p id="pmsg" aria-live="polite"></p><p id="phint"></p>
+    <button id="phit" class="hit">Swing</button><button id="ppow" class="hit">Power</button><button id="pdrop" class="hit">Drop</button><button id="plob" class="hit">Lob</button>
+    <div id="pkeys" class="keys" role="group" aria-label="Shots"><button data-v="normal"><span data-key="normal"></span>Swing</button><button data-v="power"><span data-key="power"></span>Power</button><button data-v="drop"><span data-key="drop"></span>Drop</button><button data-v="lob"><span data-key="lob"></span>Lob<b>over them!</b></button></div>
+    <div id="pjoy" hidden><i></i></div>
+  </div>
+  <div id="pmenu" hidden>
+    <div class="modes" id="pnav" role="group" aria-label="Sections"><button data-to="play" aria-pressed="true">Play</button><button data-to="custom">Customize</button><button data-to="apart">Take it apart</button></div>
+    <h2>Play</h2>
+    <div id="presult" hidden><p id="pover" tabindex="-1" hidden></p><dl id="pstats"></dl></div>
+    <div id="pprize" hidden><p>Pick a location to unlock. It stays unlocked for good.</p><div class="seg" id="ppick" role="group" aria-label="Unlock a location"></div></div>
+    <div class="grp"><div class="seg" id="pmodes" role="group" aria-label="Game"><button data-v="rally">Rally</button><button data-v="point">Match</button><button data-v="tour">Tournament</button></div>
+    <p id="pabout"></p><div id="pbracket" hidden></div></div>
+    <div class="grp"><h3>Difficulty</h3><div class="seg" id="plevels" role="group" aria-label="Difficulty"><button data-v="easy">Easy</button><button data-v="medium">Medium</button><button data-v="hard">Hard</button></div>
+    <div id="pquitask" hidden><p id="pquitq"></p><div class="seg"><button id="pstay">Keep it</button><button id="pleave">Yes, quit it</button></div></div></div>
+    <details id="phow" open><summary>How to play</summary>
+    <dl class="keys"><div><dt data-keys="up left down right"></dt><dd><b>Move</b>Run to the circle on the court</dd></div><div><dt data-keys="normal"></dt><dd><b>Swing</b>Press when the rings meet</dd></div><div><dt data-keys="normal"></dt><dd><b>Serve</b>Press once to toss the ball, then again to hit it</dd></div><div><dt data-keys="left right" data-one></dt><dd><b>Aim</b>Hold as you hit or serve</dd></div><div><dt data-keys="power"></dt><dd><b>Power shot</b>Faster, but easier to miss</dd></div><div><dt data-keys="drop"></dt><dd><b>Drop shot</b>Soft and short</dd></div><div><dt data-keys="lob"></dt><dd><b>Lob</b>High and deep, over someone at the net</dd></div></dl><button id="pkeygo" class="keys">Change keys</button>
+    <dl class="touch"><dt>Move</dt><dd>Drag anywhere to run to the circle on the court. Keep dragging left or right to aim.</dd><dt>Swing</dt><dd>Tap it when the rings meet.</dd><dt>Serve</dt><dd>Tap Swing once to toss the ball, then again to hit it.</dd><dt>Power</dt><dd>Faster, but easier to miss.</dd><dt>Drop</dt><dd>Soft and short.</dd><dt>Lob</dt><dd>Goes over someone at the net.</dd></dl>
+    </details>
+    <div class="grp"><h3>Location</h3><div class="seg" id="pplaces" role="group" aria-label="Location"></div><p id="plock">Win tournaments to unlock locations. Hard unlocks two, Medium unlocks one, and Easy unlocks one for every two wins.</p>
+    <p id="padmin" hidden>Admin: everything is unlocked<button id="padoff">Turn off</button></p></div>
+    <details id="pset"><summary>Settings</summary>
+    <div class="opts"><label><input type="checkbox" id="pguide" checked>Timing guide</label><label><input type="checkbox" id="psound" checked>Sound</label></div>
+    <div class="keys"><h3>Keys</h3><p>Click a key, then press the one you want.</p><div id="pkeyset"></div><p id="pknote" role="status"></p><button id="pkreset" hidden>Use the original keys</button></div>
+    </details>
+    <button class="go" id="pgo">Start playing</button><button id="pquit" hidden>Quit this tournament</button>
+  </div>
+  <p id="pload">Rolling out the court…</p>
+</section>
+<script src="gear.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i), T=window.THREE;
+const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v)), lerp=(a,b,t)=>a+(b-a)*t;
+const fr=(w,n,d)=>n?`${w}<span class="frac"><span>${n}</span><span>${d}</span></span>`:`${w}`;
+
+/* ---------- words ---------- */
+const PARTS=[
+ {k:'frame',n:'Frame',fx:[3,1,3],t:'One hollow tube of carbon fiber, bent into a hoop and brought together as two prongs inside the handle. When the ball hits, the whole tube bends. Any energy spent bending comes back too late to help the ball, so a stiffer frame gives you more speed for free, and a softer one feels gentler.'},
+ {k:'mains',n:'Main strings',fx:[2,3,2],t:'The long strings do most of the work. On a topspin shot the ball drags them sideways, they stretch, then they snap back while the ball is still there. That snap is where a lot of extra spin comes from.'},
+ {k:'cross',n:'Cross strings',fx:[1,3,2],t:'These are woven over and under the mains to hold them in place. Fewer crosses means less friction, so the mains slide further and snap back harder. More crosses means a flatter, more predictable launch.'},
+ {k:'grom',n:'Grommets',fx:[0,1,1],t:'A plastic strip with a little tube for every hole. Without it, the carbon edges would saw through your strings. The thick part around the top is the bumper, which takes the hit when you scrape the court.'},
+ {k:'damp',n:'Dampener',fx:[0,0,0],t:'A rubber button that sits below the last cross string. It kills the ping of the strings and nothing else. It is far too light to stop the frame shaking, so it will not protect your elbow.'},
+ {k:'pallet',n:'Handle bevels',fx:[1,3,3],t:'The handle has eight flat sides so your hand knows where it is without looking. Which side your knuckle sits on tilts the strings at contact, and that decides how much spin comes naturally.'},
+ {k:'grip',n:'Grip',fx:[1,1,3],t:'A long cushioned strip wound around the handle. It adds tack, soaks up sweat and sets the final size. Too small and you squeeze hard to stop it twisting. Too big and your wrist gets stiff.'},
+ {k:'cap',n:'Butt cap',fx:[2,0,2],t:'The flared end that stops the racket flying out of your hand. It is also a hiding place: players tuck weight in here to move the balance point toward the hand and make the head feel quicker.'}];
+const P=Object.fromEntries(PARTS.map(p=>[p.k,p]));
+
+/* ---------- state ---------- */
+const S={mode:'apart',sel:null,ex:.7,ra:65,ten:52,pat:'16x19',damp:true,bev:4,left:false,size:3,side:'racket',part:'sides',piece:'shirt',look:GEAR.loadLook(),lead:0,scuff:0,sound:true,bal:false,gear:GEAR.load()};S.damp=S.gear.damp!=='none';
+
+
+function boot(){
+let R; try{R=new T.WebGLRenderer({canvas:$('gl'),alpha:true,antialias:true})}catch(e){$('wait').textContent='This browser cannot show 3D graphics, but the notes still work.';ui({});return}
+$('wait').remove();
+T.ColorManagement.legacyMode=false;T.ColorManagement.enabled=true;
+R.outputEncoding=T.sRGBEncoding;R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=1.15;
+R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;
+const scene=new T.Scene(), cam=new T.PerspectiveCamera(26,1,1,400), root=new T.Group();scene.add(root);
+
+/* soft studio reflections */
+{const e=new T.Scene(),box=(c,i,x,y,z,w,h)=>{const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({color:new T.Color(c).multiplyScalar(i),side:2}));m.position.set(x,y,z);m.lookAt(0,0,0);e.add(m)};
+ e.background=new T.Color('#6f9bd6');box('#fff',5,0,18,6,22,8);box('#fff',3,-18,3,8,5,20);box('#cfe0ff',1.5,16,-4,6,8,14);box('#123a78',1,0,-18,0,40,40);
+ const g=new T.PMREMGenerator(R);scene.environment=g.fromScene(e,.03).texture}
+const sun=new T.DirectionalLight('#fff',1.9);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.radius=5;
+Object.assign(sun.shadow.camera,{left:-32,right:32,top:32,bottom:-32,near:1,far:160});scene.add(sun,sun.target);
+const floor=new T.Mesh(new T.PlaneGeometry(400,400),new T.ShadowMaterial({opacity:.24,color:'#06183a'}));floor.receiveShadow=true;scene.add(floor);
+
+/* ---------- shape helpers. 1 unit = 1 inch, racket runs along y, strings face z ---------- */
+const HY=6.4,HA=5.25,HB=6.85,IA=4.98,IB=6.58;
+const U={hit:{value:new T.Vector2(0,HY)},dep:{value:0},snap:{value:0},bend:{value:0}};
+function mat(o,kind){const m=new T.MeshStandardMaterial({roughness:.35,metalness:0,side:2,envMapIntensity:.8,...o});
+ m.onBeforeCompile=s=>{s.uniforms.uHit=U.hit;s.uniforms.uDep=U.dep;s.uniforms.uSnap=U.snap;s.uniforms.uBend=U.bend;
+  s.vertexShader='uniform vec2 uHit;uniform float uDep,uSnap,uBend;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+  float by=max(0.,position.y+7.);transformed.z-=uBend*by*by/420.;
+  ${kind?`vec2 q=vec2(position.x/${IA.toFixed(2)},(position.y-${HY.toFixed(2)})/${IB.toFixed(2)});float ed=clamp(1.-dot(q,q),0.,1.);float dd=distance(position.xy,uHit);
+  transformed.z-=uDep*sqrt(ed)*(.75*exp(-dd*dd/5.)+.25*exp(-dd*dd/40.));`:''}
+  ${kind==='m'?'transformed.x+=uSnap*ed*exp(-dd*dd/7.);':''}`)};
+ m.customProgramCacheKey=()=>'k'+(kind||'');return m}
+function sweep(pts,closed,hw,hd,col,pw=2.6){ // flat path in xy, rounded box section
+ const n=pts.length,M=18,pos=[],c=[],ix=[],q=new T.Color();
+ for(let i=0;i<n;i++){const a=pts[closed?(i+n-1)%n:Math.max(0,i-1)],b=pts[closed?(i+1)%n:Math.min(n-1,i+1)];
+  let tx=b[0]-a[0],ty=b[1]-a[1];const L=Math.hypot(tx,ty);tx/=L;ty/=L;const nx=ty,ny=-tx,t=i/(closed?n:n-1);
+  const w=typeof hw=='function'?hw(t):hw,d=typeof hd=='function'?hd(t):hd;
+  for(let j=0;j<M;j++){const g=j/M*6.28318,cs=Math.cos(g),sn=Math.sin(g),u=Math.sign(cs)*Math.abs(cs)**(2/pw)*w,v=Math.sign(sn)*Math.abs(sn)**(2/pw)*d;
+   pos.push(pts[i][0]+nx*u,pts[i][1]+ny*u,v);q.set(col(t,g));c.push(q.r,q.g,q.b)}
+  if(closed||i<n-1)for(let j=0;j<M;j++){const A=i*M+j,B=i*M+(j+1)%M,C=((i+1)%n)*M+j,D=((i+1)%n)*M+(j+1)%M;ix.push(A,C,B,B,C,D)}}
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('color',new T.Float32BufferAttribute(c,3));g.setIndex(ix);g.computeVertexNormals();return g}
+const ell=(a,b,n=200,f=0,t=1)=>Array.from({length:n},(_,i)=>{const g=(f+(t-f)*i/(t-f<1?n-1:n))*6.28318;return[Math.sin(g)*a,HY+Math.cos(g)*b]});
+const G={};PARTS.forEach(p=>{const g=G[p.k]=new T.Group();g.userData.k=p.k;root.add(g)});
+const add=(k,geo,m,sh=true)=>{const x=new T.Mesh(geo,m);x.castShadow=sh;x.receiveShadow=false;x.frustumCulled=false;x.userData.op=m.opacity;G[k].add(x);return x};
+const W='#f6f7f4',RD='#e8472b',NV='#16305f';
+
+/* frame */
+const frameMat=mat({vertexColors:true,roughness:.22});let frameParts=[];
+function buildFrame(){const m=frameMat,[TP,SD,LW,TH,LN,HN]=['tip','sides','low','throat','lines','handle'].map(k=>GEAR.hex(S.gear[k]));frameParts.forEach(x=>{G.frame.remove(x);x.geometry.dispose()});frameParts=[];
+ const hc=t=>{const d=Math.min(t,1-t)*2;return d<.13?TP:d<.15?LN:d<.44?SD:d<.46?LN:LW};
+ frameParts.push(add('frame',sweep(ell(HA,HB,260),true,.27,.47,hc),m));
+ for(const s of[-1,1]){const cv=new T.CatmullRomCurve3([[4.55,3.0],[3.55,.35],[2.1,-2.3],[.95,-4.5],[.36,-6.2],[.27,-8],[.27,-13]].map(p=>new T.Vector3(s*p[0],p[1],0)));
+  frameParts.push(add('frame',sweep(cv.getSpacedPoints(110).map(p=>[p.x,p.y]),false,.25,t=>lerp(.47,.4,t),t=>t<.3?LW:t<.32?LN:t<.6?TH:t<.62?LN:HN),m))}}
+buildFrame();
+
+/* strings */
+const SM=mat({color:GEAR.hex(S.gear.mains),roughness:.4},'m'),SC=mat({color:GEAR.hex(S.gear.cross),roughness:.4},'c');
+const spread=(n,half,dens)=>Array.from({length:n},(_,i)=>{const u=(i/(n-1))*2-1;return half*(u*(1-dens)+dens*u**3)});
+function string(k,x,y,horiz,m,others,flip,trail){const L=horiz?IA*Math.sqrt(Math.max(0,1-((y-HY)/IB)**2)):IB*Math.sqrt(Math.max(0,1-(x/IA)**2));
+ const pts=[],N=90;for(let i=0;i<=N;i++){const s=lerp(-L,L,i/N),p=horiz?s:s+HY;let z=0,near=9,ni=0;others.forEach((o,j)=>{const d=Math.abs(o-p);if(d<near){near=d;ni=j}});
+  z=.045*Math.cos(Math.min(1.57,near*4.2))*((ni+flip)%2?1:-1);pts.push(new T.Vector3(horiz?p:x,horiz?y:p,horiz?z:-z))}
+ trail.push(new T.TubeGeometry(new T.CatmullRomCurve3(pts),N,.036,6))}
+function merge(gs){const pos=[],nor=[],ix=[];let o=0;for(const g of gs){pos.push(...g.attributes.position.array);nor.push(...g.attributes.normal.array);for(const i of g.index.array)ix.push(i+o);o+=g.attributes.position.count;g.dispose()}
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('normal',new T.Float32BufferAttribute(nor,3));g.setIndex(ix);return g}
+let mMesh,cMesh,pegs,xs,ys;
+const GM=mat({vertexColors:true,color:'#fff',roughness:.65}),PM=mat({color:GEAR.hex(S.gear.guard),roughness:.6});
+function buildStrings(){for(const m of[mMesh,cMesh,pegs])if(m){m.parent.remove(m);m.geometry.dispose()}
+ const [a,b]=S.pat.split('x').map(Number);xs=spread(a,4.25,.12);ys=spread(b,5.75,.1).map(y=>y+HY);
+ const M=[],C=[];xs.forEach((x,i)=>string('mains',x,0,false,SM,ys,i,M));ys.forEach((y,i)=>string('cross',0,y,true,SC,xs,i,C));
+ mMesh=add('mains',merge(M),SM);cMesh=add('cross',merge(C),SC);
+ const pg=[],peg=(x,y)=>{const l=Math.hypot(x/IA**2,(y-HY)/IB**2),nx=x/IA**2/l,ny=(y-HY)/IB**2/l,c=new T.CylinderGeometry(.075,.1,.75,8);c.rotateZ(Math.atan2(ny,nx)-Math.PI/2);c.translate(x+nx*.22,y+ny*.22,0);pg.push(c)};
+ xs.forEach(x=>{const L=IB*Math.sqrt(1-(x/IA)**2);peg(x,HY+L);peg(x,HY-L)});ys.forEach(y=>{const L=IA*Math.sqrt(1-((y-HY)/IB)**2);peg(L,y);peg(-L,y)});
+ pegs=add('grom',merge(pg),PM);paint()}
+/* invisible faces so strings are easy to tap */
+const inv=()=>new T.MeshBasicMaterial({colorWrite:false,depthWrite:false,side:2,transparent:true,opacity:0});
+const disc=new T.CircleGeometry(1,48);disc.scale(IA,IB,1);disc.translate(0,HY,0);
+for(const k of['mains','cross']){const d=add(k,disc,inv(),false);d.userData.pick=true}
+
+/* grommet strip, bumper */
+let stripG;const bumper=(()=>{stripG=add('grom',sweep(ell(HA+.27,HB+.27,240),true,.05,.2,()=>GEAR.hex(S.gear.guard)),GM);
+ const pts=ell(HA+.34,HB+.34,160,-.17,.17);return add('grom',sweep(pts,false,.1,.36,()=>GEAR.hex(S.gear.guard)),GM)})();
+function scuffs(){const c=bumper.geometry.attributes.color,p=bumper.geometry.attributes.position,q=new T.Color(),b=new T.Color(GEAR.hex(S.gear.guard)),bl=b.clone().lerp(new T.Color(b.getHSL({}).l>.5?'#5a6470':'#cfe2ff'),.65);{const a=stripG.geometry.attributes.color;for(let i=0;i<a.count;i++)a.setXYZ(i,b.r,b.g,b.b);a.needsUpdate=true}
+ for(let i=0;i<c.count;i++){let v=0;for(let j=0;j<S.scuff;j++){const x=Math.sin(j*2.4+.4)*3.4;if(Math.abs(p.getX(i)-x+p.getZ(i)*.7)<.24)v=.9}q.copy(b).lerp(bl,v);c.setXYZ(i,q.r,q.g,q.b)}c.needsUpdate=true;dirty()}
+
+/* dampener: a button, a worm woven along the strings, or a star */
+const DM=mat({color:'#dcf02a',roughness:.7}),DW=mat({color:'#fff',roughness:.7});let dampParts=[];
+function buildDamp(){dampParts.forEach(x=>{G.damp.remove(x);x.geometry.dispose()});dampParts=[];const k=S.gear.damp,put=(g,m)=>dampParts.push(add('damp',g,m));DM.color.set(GEAR.hex(S.gear.dampColor));DW.color.set(GEAR.hex(S.gear.dampTrim));
+ if(k==='worm'){const p=[];for(let i=0;i<=40;i++){const x=lerp(-1.9,1.9,i/40);p.push(new T.Vector3(x,.12,.14*Math.cos(x*6.2)))}put(new T.TubeGeometry(new T.CatmullRomCurve3(p),60,.13,10),DM);for(const e of[-1.9,1.9]){const g=new T.SphereGeometry(.17,14,10);g.translate(e,.12,.1);put(g,DM)}return}
+ if(k==='star'){const h=new T.Shape();for(let i=0;i<10;i++){const a=i*Math.PI/5,q=i%2?.24:.54;h[i?'lineTo':'moveTo'](Math.sin(a)*q,Math.cos(a)*q)}h.closePath();const g=new T.ExtrudeGeometry(h,{depth:.26,bevelEnabled:true,bevelSize:.03,bevelThickness:.03,bevelSegments:2});g.translate(0,.12,-.13);put(g,DM);return}
+ const g=new T.CylinderGeometry(.42,.42,.34,28);g.rotateX(Math.PI/2);g.translate(0,.12,0);put(g,DM);for(const e of[-1,1]){const t=new T.TorusGeometry(.3,.028,8,24,1.9);t.rotateZ(e>0?-.95:2.19);t.translate(-e*.42,.12,.175);put(t,DW)}}
+buildDamp();
+
+/* handle pallet */
+const oct=(w,d)=>{const c=.42;return[[w,-d*c],[w,d*c],[w*.62,d],[-w*.62,d],[-w,d*c],[-w,-d*c],[-w*.62,-d],[w*.62,-d]]};
+function prism(poly,y0,y1){const s=new T.Shape(poly.map(p=>new T.Vector2(p[0],p[1])));const g=new T.ExtrudeGeometry(s,{depth:y1-y0,bevelEnabled:true,bevelSize:.02,bevelThickness:.02,bevelSegments:1});g.rotateX(-Math.PI/2);g.translate(0,y0,0);return g}
+const palletM=mat({color:GEAR.hex(S.gear.handle),roughness:.7});add('pallet',prism(oct(.6,.52),-13.1,-5.9),palletM);
+const strip=add('pallet',new T.BoxGeometry(.05,7.1,.4),mat({color:'#dcf02a',roughness:.5,emissive:'#dcf02a',emissiveIntensity:.25}));
+function bevel(){const a=(S.bev-1)*Math.PI/4,sg=S.left?1:-1,nx=Math.cos(a),nz=Math.sin(a)*sg;const dg=S.bev%2===0,X=Math.sign(nx),Z=Math.sign(nz);if(dg){strip.position.set(X*.505,-9.5,Z*.392);strip.rotation.y=-Math.atan2(Z*.228,X*.302)}else{const sd=Math.abs(nx)>.5;strip.position.set(sd?X*.625:0,-9.5,sd?0:Z*.545);strip.rotation.y=sd?0:Math.PI/2}if(S.sel==='pallet'){userYaw=userPitch=0;aim()}}
+
+/* grip: a ribbon that unwinds */
+const gripMesh=(()=>{const N=560,g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(new Float32Array((N+1)*4*3),3));const ix=[];
+ for(let i=0;i<N;i++)for(let j=0;j<4;j++){const a=i*4+j,b=i*4+(j+1)%4;ix.push(a,b,a+4,b,b+4,a+4)}g.setIndex(ix);g.userData.N=N;return add('grip',g,mat({color:GEAR.hex(S.gear.grip),roughness:.75}))})();
+function grip(e){const g=gripMesh.geometry,N=g.userData.N,p=g.attributes.position,turns=7.5,len=lerp(7.1,9.6,e),y1=-5.95+(len-7.1)*.5,pitch=len/turns,rw=lerp(pitch*.49,.44,e),sz=1+(S.size-3)*.03;
+ for(let i=0;i<=N;i++){const t=i/N,a=t*turns*6.28318,un=lerp(1,1.75,e),ca=Math.cos(a),sa=Math.sin(a);
+  const oc=1/Math.max(Math.abs(ca)/.68,Math.abs(sa)/.6,(Math.abs(ca)+Math.abs(sa))/.93),rr=lerp(oc,.72*un,e)*sz,y=y1-.45-t*(len-.9);
+  [[rr,rw],[rr+.075,rw*.8],[rr+.075,-rw*.8],[rr,-rw]].forEach((c,j)=>p.setXYZ(i*4+j,ca*c[0],y+c[1],sa*c[0]))}
+ p.needsUpdate=true;g.computeVertexNormals();g.computeBoundingSphere()}
+
+/* butt cap */
+const capM=mat({color:GEAR.hex(S.gear.cap),roughness:.4}),badgeM=mat({color:GEAR.hex(S.gear.badge),roughness:.5});
+{const pr=[[0,-13.62],[.7,-13.62],[.82,-13.5],[.8,-13.25],[.68,-12.95],[.62,-12.7],[.56,-12.7]].map(p=>new T.Vector2(p[0],p[1])),g=new T.LatheGeometry(pr,8,Math.PI/8);
+ g.scale(1.04,1,.92);const m=capM;m.flatShading=true;add('cap',g,m);const d=new T.CylinderGeometry(.4,.4,.05,28);d.translate(0,-13.64,0);add('cap',d,badgeM)}
+
+/* show the customized racket */
+function applyGear(){const g=S.gear;buildFrame();buildDamp();SM.color.set(GEAR.hex(g.mains));SC.color.set(GEAR.hex(g.cross));PM.color.set(GEAR.hex(g.guard));palletM.color.set(GEAR.hex(g.handle));capM.color.set(GEAR.hex(g.cap));badgeM.color.set(GEAR.hex(g.badge));scuffs();gripMesh.material.color.set(GEAR.hex(g.grip));S.damp=g.damp!=='none';ghost()}
+
+/* balance pivot and ball */
+const pivot=new T.Mesh(new T.ConeGeometry(1.1,2,4),mat({color:'#dcf02a',roughness:.5}));pivot.castShadow=true;pivot.visible=false;scene.add(pivot);
+const ball=new T.Group();{const m=new T.MeshStandardMaterial({color:'#dcf02a',roughness:.95,envMapIntensity:.6});const s=new T.Mesh(new T.SphereGeometry(1.31,40,28),m);s.castShadow=true;ball.add(s);
+ const c=[];for(let i=0;i<120;i++){const t=i/120*6.28318,a=Math.PI/2-(Math.PI/2-.44)*Math.cos(t),b=t/2+.44*Math.sin(2*t);const v=new T.Vector3(Math.sin(a)*Math.cos(b*2),Math.sin(a)*Math.sin(b*2),Math.cos(a));
+  const k=.44,x=(1-k)*Math.cos(t)+k*Math.cos(3*t),y=(1-k)*Math.sin(t)-k*Math.sin(3*t),z=2*Math.sqrt(k*(1-k))*Math.sin(2*t);v.set(x,y,z).normalize().multiplyScalar(1.31);c.push(v)}
+ ball.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(c,true),200,.05,6,true),new T.MeshStandardMaterial({color:'#fff',roughness:.8})));ball.visible=false;root.add(ball)}
+
+/* ---------- camera and layout ---------- */
+const V={yaw:-.75,pitch:.12,dist:80,x:0,y:0,z:0},Q={...V};let userYaw=0,userPitch=0,userZoom=1,userY=0,exNow=S.mode==='custom'?0:S.ex,W0=1,H0=1,need=2;
+const dirty=()=>{need=Math.max(need,2)};
+const OFF={grom:-5,frame:0,cross:3.2,mains:6.2,damp:8.8,pallet:-3.4,grip:4.2,cap:0};
+const wide=()=>clamp(W0/H0*1.45,.8,1.9);
+function place(e){const k=e*wide();for(const p in OFF)G[p].position.z=OFF[p]*k;G.cap.position.y=-2.6*e;G.damp.position.set(0,-.15+HY-6.15+ .12,OFF.damp*k+.02);grip(clamp(e*1.15,0,1));}
+const CEN={frame:[0,0,0,31],mains:[0,HY,0,17],cross:[0,HY,0,17],grom:[0,HY,0,18.5],damp:[0,.2,0,7],pallet:[0,-9.5,0,11],grip:[0,-9.6,0,14],cap:[0,-12.6,0,9]};
+const YAW={frame:-.55,mains:-.5,cross:-.5,grom:-.7,damp:-.45,pallet:-.5,grip:-.6,cap:-.5},PIT={cap:-.5,pallet:-.35,damp:.15};
+function aim(){const th=Math.tan(cam.fov*Math.PI/360),as=W0/H0;let H,Wd,c=[0,0,0];
+ if(S.mode==='custom'){V.yaw=-.38;V.pitch=.08;c=[0,0,0];H=30;Wd=13.5;const z={tip:[0,11,0,8],guard:[0,11,0,8],lines:[0,6,0,18],cap:[0,-12.6,0,7],badge:[0,-13,0,5],handle:[0,-9.6,0,12],grip:[0,-9.6,0,12],dampColor:[0,.3,0,6],dampTrim:[0,.3,0,6]}[S.part];if(z&&S.near){c=z;H=z[3];Wd=z[3];if(S.part==='badge')V.pitch=-.95;if(S.part==='cap')V.pitch=-.4}}
+ else if(S.bal){V.yaw=-.35;V.pitch=.12;H=33;Wd=16}
+ else if(S.sel){const q=CEN[S.sel];c=[q[0],q[1]+(S.sel==='cap'?-2.6*S.ex:0),OFF[S.sel]*S.ex*wide()];V.yaw=YAW[S.sel];V.pitch=PIT[S.sel]||.1;if(S.sel==='pallet'){const a=(S.bev-1)*Math.PI/4;let y=Math.atan2(-Math.cos(a),Math.sin(a)*(S.left?1:-1))+.45;while(y-Q.yaw>Math.PI)y-=2*Math.PI;while(y-Q.yaw<-Math.PI)y+=2*Math.PI;V.yaw=y}H=q[3]*1.25;Wd=S.sel==='frame'?14:Math.min(q[3],13)}
+ else{V.yaw=lerp(-.35,-.82,Math.min(1,S.ex*1.6));V.pitch=.14;const k=S.ex*wide();c=[0,-.8*S.ex,1.9*k];H=30+S.ex*4;Wd=12.5*Math.cos(V.yaw)+Math.abs(Math.sin(V.yaw))*14.5*k+3}
+ const tp=W0<640?62:28,bt=S.mode==='custom'?16:106;H*=1.04*H0/(H0-tp-bt);V.x=c[0];V.y=c[1]-H*(bt-tp)/2/H0+userY;V.z=c[2];V.dist=Math.max(H/2/th,Wd/2/(th*as))*userZoom;V.yaw+=userYaw;V.pitch=clamp(V.pitch+userPitch,-1.3,1.3);dirty()}
+function ghost(){for(const p in G){const on=S.mode==='custom'||S.bal||!S.sel||S.sel===p;G[p].children.forEach(m=>{if(m.userData.pick)return;const t=m.material;const o=on&&!(S.mode==='custom'&&S.near&&S.part==='handle'&&p==='grip')?1:.1;if(t.opacity!==o){t.opacity=o;t.transparent=o<1;t.depthWrite=o===1;t.needsUpdate=true}m.castShadow=on})}
+ G.damp.visible=S.damp;strip.visible=S.sel==='pallet'&&S.mode==='apart';dirty()}
+const paint=()=>{if(mMesh)ghost()};
+
+/* ---------- tags ---------- */
+const tg={};PARTS.forEach(p=>{const b=document.createElement('button');b.textContent=p.n;b.tabIndex=-1;b.onclick=()=>pick(p.k);$('tags').append(b);tg[p.k]=b});
+const ANC={grom:[-3.6,HY+5.5,0],frame:[3.2,-.6,0],cross:[2.8,HY+5.0,0],mains:[1.2,HY-5.9,0],damp:[0,.1,0],pallet:[0,-8,0],grip:[.6,-9.5,.6],cap:[0,-13.3,0]};
+const v3=new T.Vector3();
+function tags(){const show=S.mode==='apart'&&!S.sel&&!S.bal&&exNow>.3;$('tags').hidden=!show;$('lines').style.display=show?'':'none';if(!show)return;
+ const L=[];for(const p of PARTS){const b=tg[p.k];b.hidden=p.k==='damp'&&!S.damp;if(b.hidden)continue;v3.fromArray(ANC[p.k]);G[p.k].localToWorld(v3).project(cam);const x=(v3.x+1)/2*W0,y=(1-v3.y)/2*H0;L.push({k:p.k,x,y,w:b.offsetWidth,h:b.offsetHeight})}
+ const mid=L.reduce((a,l)=>a+l.x,0)/L.length,top=W0<500?82:90,bot=H0-96;
+ for(const s of[-1,1]){const q=L.filter(l=>(l.x<mid?-1:1)===s).sort((a,b)=>a.y-b.y);let last=top;
+  q.forEach(l=>{l.tx=clamp(l.x+s*(W0*.07+14)-(s<0?l.w:0),8,W0-l.w-8);l.ty=Math.max(last,l.y-l.h/2);last=l.ty+l.h+8});
+  let lim=bot;for(let i=q.length-1;i>=0;i--){q[i].ty=Math.min(q[i].ty,lim-q[i].h);lim=q[i].ty-8}
+  q.forEach(l=>l.s=s)}
+ let d='';for(const l of L){tg[l.k].style.transform=`translate(${l.tx.toFixed(1)}px,${l.ty.toFixed(1)}px)`;const ex=l.s<0?l.tx+l.w:l.tx,ey=l.ty+l.h/2;d+=`<path d="M${ex} ${ey}L${l.x} ${l.y}" stroke="#fff" stroke-width="1.5"/><circle cx="${l.x}" cy="${l.y}" r="4.5" fill="#dcf02a" stroke="#0d2348" stroke-width="1.5"/>`}
+ $('lines').innerHTML=d}
+
+/* ---------- animation ---------- */
+const jobs=new Set();
+function run(ms,f,done){if(still&&ms<4000)ms=Math.min(ms,1);const j={t:0,ms,f,done};jobs.add(j);dirty();return j}
+let last=0,spin=0,clock=0,tilt=0,tiltTo=0,twist=0;
+function frame(now){requestAnimationFrame(frame);step(Math.min(.05,(now-last)/1000||0));last=now}
+function step(dt){clock+=dt;
+ for(const j of[...jobs]){j.t+=dt*1000;const t=clamp(j.t/j.ms,0,1);j.f(t);need=2;if(t>=1){jobs.delete(j);j.done&&j.done()}}
+ const k=still?1:1-Math.exp(-dt*7),to=S.mode==='custom'||S.bal?0:S.ex;
+ if(Math.abs(to-exNow)>.0005){exNow=Math.abs(to-exNow)<.002?to:lerp(exNow,to,k);place(exNow);need=2}
+ for(const a in V)if(Math.abs(V[a]-Q[a])>.0008){Q[a]=lerp(Q[a],V[a],k);need=2}
+ if(Math.abs(tiltTo-tilt)>.0005){tilt=lerp(tilt,tiltTo,k*.4);need=2}
+ if(need<=0)return;need--;
+ root.rotation.set(0,twist,0);root.position.set(0,0,0);
+ if(S.bal){const by=balance()-13.5;root.rotation.set(0,twist,-Math.PI/2+tilt);v3.set(0,by,0).applyEuler(root.rotation);root.position.set(-v3.x+by,-v3.y,0);pivot.position.set(by,-1.35,0);pivot.rotation.y=Math.PI/4}
+ pivot.visible=S.bal;
+ const c=Math.cos(Q.pitch);v3.set(Q.x,Q.y,Q.z);const B=S.bal?new T.Vector3(0,0,0):v3.clone();
+ const dir=new T.Vector3(-Math.sin(Q.yaw)*c,Math.sin(Q.pitch),Math.cos(Q.yaw)*c);cam.position.copy(B).addScaledVector(dir,S.bal?Math.max(26*.62/Math.tan(cam.fov*Math.PI/360),35/(2*Math.tan(cam.fov*Math.PI/360)*W0/H0))*userZoom:Q.dist);cam.lookAt(B);cam.updateMatrixWorld();
+ floor.quaternion.copy(cam.quaternion);floor.position.copy(B).addScaledVector(dir,-24);
+ const up=new T.Vector3(0,1,0).applyQuaternion(cam.quaternion),rt=new T.Vector3(1,0,0).applyQuaternion(cam.quaternion);
+ sun.position.copy(B).addScaledVector(dir,50).addScaledVector(up,26).addScaledVector(rt,-20);sun.target.position.copy(B);
+ R.render(scene,cam);tags()}
+function size(){const r=$('gl').parentNode.getBoundingClientRect();W0=r.width;H0=r.height;R.setPixelRatio(Math.min(2,devicePixelRatio||1));R.setSize(W0,H0,false);cam.aspect=W0/H0;cam.updateProjectionMatrix();$('lines').setAttribute('viewBox',`0 0 ${W0} ${H0}`);place(exNow);aim();Object.assign(Q,V)}
+
+/* ---------- sound ---------- */
+let ac;const au=()=>{if(!S.sound)return null;try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume();return ac}catch(e){return null}};
+const ping=()=>S.damp?.045:.5, hz=()=>Math.round(540*Math.sqrt(S.ten/52));
+function tone(f,dec,vol,type='sine',when=0){const a=au();if(!a)return;const o=a.createOscillator(),g=a.createGain(),t=a.currentTime+when;o.type=type;o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.003);g.gain.exponentialRampToValueAtTime(.0001,t+dec*2.5+.01);o.connect(g).connect(a.destination);o.start(t);o.stop(t+dec*2.5+.05)}
+const pluck=(v=.35)=>{tone(hz(),ping(),v);tone(hz()*1.52,ping()*.6,v*.3)},thud=v=>{tone(150,.05,v,'triangle');tone(85,.07,v*.8)};
+
+/* ---------- experiments ---------- */
+let busy=false;
+function wobble(){const a=(80-S.ra)/25*2.6,f=1.7+(S.ra-55)*.06;[...jobs].filter(j=>j.wob).forEach(j=>jobs.delete(j));const j=run(1700,t=>{U.bend.value=a*Math.exp(-t*3.6)*Math.sin(t*f*6.283*1.6)},()=>{U.bend.value=0});j.wob=1}
+const pocket=()=>1.7*(52/S.ten)**1.3;
+function drop(spin,pt=[0,HY],cb){if(busy)return false;busy=true;const g=G[S.sel==='cross'?'cross':'mains'].position.z,D=pocket(),far=20;U.hit.value.set(...pt);ball.visible=true;const r0=spin?-7:0;
+ const zc=g+1.31;run(360,t=>{ball.position.set(pt[0]+r0*0,pt[1]+(1-t)*r0,zc+(1-t)*far);ball.rotation.x=t*2},()=>{thud(.5);pluck(.2);cb&&cb();
+  run(still?1:420,t=>{const d=Math.sin(t*Math.PI);U.dep.value=D*d;ball.position.z=zc-D*d*.93;ball.scale.set(1+.12*d,1+.12*d,1-.24*d);if(spin){const s=S.pat==='16x19'?.42:.17;U.snap.value=t<.62?s*Math.sin(t/.62*1.5708):s*Math.cos((t-.62)/.38*5.5)*(1-(t-.62)/.38);ball.rotation.y=t*1.2}},()=>{U.dep.value=0;U.snap.value=0;ball.scale.set(1,1,1);
+   run(520,t=>{ball.position.set(pt[0]+(spin?t*5:0),pt[1]+t*6,zc+t*(far+30));ball.rotation.y+=spin?(S.pat==='16x19'?.42:.27):.03},()=>{ball.visible=false;busy=false;dirty()})})});return true}
+const LEAD_H=.5,balance=()=>{const m=Math.abs(S.lead)/100*LEAD_H,p=S.lead>0?26.5:.5;return(11*12.7+m*p)/(11+m)};
+
+/* ---------- pointer ---------- */
+const ray=new T.Raycaster(),pt=new T.Vector2(),cv=$('gl'),fing=new Map();let moved=0,pinch=0;
+cv.addEventListener('pointerdown',e=>{fing.set(e.pointerId,[e.clientX,e.clientY]);if(fing.size===1)moved=0;try{cv.setPointerCapture(e.pointerId)}catch(_){}});
+cv.addEventListener('pointermove',e=>{const f=fing.get(e.pointerId);if(!f)return;const dx=e.clientX-f[0],dy=e.clientY-f[1];
+ if(fing.size===2){f[0]=e.clientX;f[1]=e.clientY;const[a,b]=[...fing.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch)zoom(pinch/d);pinch=d;moved=99;return}
+ moved+=Math.abs(dx)+Math.abs(dy);f[0]=e.clientX;f[1]=e.clientY;if(moved>6){userYaw-=dx*.009;userPitch=clamp(userPitch+dy*.007,-1.2,1.2);aim()}});
+/* zooming in heads for the height you point at */
+const zoom=(k,at=0)=>{const was=userZoom,one=V.dist/was;userZoom=clamp(userZoom*k,.28,1.8);userY=clamp(userY+at*2*Math.tan(cam.fov*Math.PI/360)*one*(was-userZoom),-16,16)*clamp((1.02-userZoom)*4,0,1);aim()};
+const lift=e=>{const had=fing.delete(e.pointerId);if(fing.size<2)pinch=0;if(e.type!=='pointerup'||!had||moved>6||fing.size)return;
+ const r=cv.getBoundingClientRect();pt.set((e.clientX-r.left)/r.width*2-1,1-(e.clientY-r.top)/r.height*2);ray.setFromCamera(pt,cam);
+ if(S.mode==='custom'){const h=ray.intersectObjects(PARTS.map(p=>G[p.k]).filter(g=>g.visible),true)[0];if(h){let g=h.object;while(!g.userData.k)g=g.parent;const y=h.point.y,k=g.userData.k;onPart({mains:'mains',cross:'cross',grom:'guard',damp:'dampColor',pallet:'handle',grip:'grip',cap:'cap'}[k]||(y<-.6?'throat':y<2.6?'low':y>12.4?'tip':'sides'))}return}
+ const h=ray.intersectObjects(PARTS.map(p=>G[p.k]).filter(g=>g.visible),true);if(!h.length){if(S.sel)pick(null);return}
+ const solid=h.find(a=>!a.object.userData.pick&&(!S.sel||a.object.material.opacity===1))||h[0];let g=solid.object;while(!g.userData.k)g=g.parent;pick(g.userData.k===S.sel?null:g.userData.k)};
+cv.addEventListener('pointerup',lift);cv.addEventListener('pointercancel',lift);
+cv.addEventListener('wheel',e=>{if(e.ctrlKey||innerWidth>860){e.preventDefault();{const q=cv.getBoundingClientRect();zoom(GEAR.wheelK(e),.5-(e.clientY-q.top)/q.height)}}},{passive:false});
+
+/* ---------- go ---------- */
+function look(){aim();ghost()}
+const free=()=>{userYaw=userPitch=userY=0;userZoom=1;while(Q.yaw>Math.PI)Q.yaw-=2*Math.PI;while(Q.yaw<-Math.PI)Q.yaw+=2*Math.PI};
+buildStrings();bevel();place(exNow);size();const ro=new ResizeObserver(size);ro.observe($('gl').parentNode);
+ui({look,free,zoom,wobble,drop,pluck,buildStrings,bevel,scuffs,grip:()=>{grip(clamp(exNow*1.15,0,1));dirty()},bal:()=>{const b=balance();tilt=clamp(tilt-(b-(S.pb??12.7))*1.1,-.35,.35);S.pb=b;tiltTo=0;dirty()},balance,hz,ping,au,aim,ghost,dirty,applyGear,dampOn(){buildDamp();ghost()},
+ stop(){jobs.clear();busy=false;ball.visible=false;ball.scale.set(1,1,1);U.dep.value=U.snap.value=U.bend.value=0;twist=0}});
+requestAnimationFrame(frame)}
+
+/* ---------- panel ---------- */
+let api={},pick=()=>{},onPart=()=>{},dress=null,dressing=0;
+function ui(a){api=a;const has=!!a.look,c=(f,...x)=>has&&a[f](...x);
+$('parts').innerHTML=PARTS.map(p=>`<button data-k="${p.k}" aria-pressed="false">${p.n}</button>`).join('');
+$('parts').onclick=e=>{const b=e.target.closest('button');if(b)pick(b.dataset.k===S.sel?null:b.dataset.k)};
+const seg=(id,o,v)=>`<div class="seg" id="${id}">${o.map(([k,n])=>`<button data-v="${k}" aria-pressed="${k===v}">${n}</button>`).join('')}</div>`;
+const bind=(id,f)=>$(id).onclick=e=>{const b=e.target.closest('button');if(!b)return;[...$(id).children].forEach(x=>x.setAttribute('aria-pressed',x===b));f(b.dataset.v)};
+const sl=(id,l,min,max,v,st=1)=>`<label for="${id}"><span>${l}</span><span id="${id}v"></span></label><input id="${id}" type="range" min="${min}" max="${max}" step="${st}" value="${v}">`;
+const LAB={
+ frame:{h:`<h3>Bend it</h3>${sl('ra','Stiffness rating',55,75,S.ra)}<p id="rat"></p><button class="go" id="rab">Shake the frame</button><p class="small">Slowed down and exaggerated. A real frame shakes well over 100 times a second.</p>`,
+  on(){const f=()=>{$('rav').textContent=S.ra+' RA';$('rat').textContent=S.ra<61?'Soft. It bends a lot, so it feels plush, and you have to supply more of the power.':S.ra<69?'Middle of the road. Most rackets sold today land around here.':'Stiff. It barely bends, so shots come off faster and mishits feel harsher.'};f();$('ra').oninput=e=>{S.ra=+e.target.value;f()};$('ra').onchange=()=>c('wobble');$('rab').onclick=()=>c('wobble');c('wobble')}},
+ mains:{h:`<h3>Change the tension</h3>${sl('ten','String tension',40,65,S.ten)}<p id="tent"></p><button class="go" id="tenb">Drop a ball on it</button><p class="small">Tension changes feel and depth much more than speed. Lab tests found it has only a small effect on how fast the ball leaves.</p>`,
+  on(){const f=()=>{$('tenv').textContent=S.ten+' lb';$('tent').textContent=S.ten<48?'Loose. The strings pocket the ball deeply and send it a bit higher and longer.':S.ten<57?'Medium. A normal starting point for most players.':'Tight. A shallow pocket and a lower launch, so the ball lands shorter. Many players call that control.'};f();$('ten').oninput=e=>{S.ten=+e.target.value;f()};$('tenb').onclick=()=>c('drop',false)}},
+ cross:{h:`<h3>Watch the snapback</h3>${seg('pat',[['16x19','16 × 19 open'],['18x20','18 × 20 dense']],S.pat)}<p id="patt"></p><button class="go" id="patb">Brush up for topspin</button><p class="small">Watch the long, up-and-down strings slide sideways, then snap back. The movement is exaggerated.</p>`,
+  on(){const f=()=>$('patt').textContent=S.pat==='16x19'?'16 mains and 19 crosses. Bigger gaps, less friction, more spin. The strings also break sooner.':'18 mains and 20 crosses. The mains barely move, so you get less free spin but a steadier launch.';f();bind('pat',v=>{if(v===S.pat)return;c('stop');S.pat=v;c('buildStrings');f()});$('patb').onclick=()=>c('drop',true)}},
+ grom:{h:`<h3>Scrape the court</h3><p id="sct"></p><button class="go" id="scb"></button>`,
+  on(){const n=()=>{const[a,b]=S.pat.split('x');return 2*(+a+ +b)},f=()=>{$('sct').textContent=S.scuff===0?`Every string goes through the frame at both ends, so this ${S.pat.replace('x',' × ')} pattern needs ${n()} protected passages. Now go dig out a low ball.`:S.scuff<7?`${S.scuff} ${S.scuff===1?'scrape':'scrapes'}. The bumper is wearing down and the carbon behind it is untouched.`:'This bumper is done. Replace it before the court starts eating the frame.';$('scb').textContent=S.scuff<7?'Scoop a low ball':'Fit a new bumper'};f();$('scb').onclick=()=>{S.scuff=S.scuff<7?S.scuff+1:0;c('scuffs');f()}}},
+ damp:{h:`<h3>Hear the difference</h3>${seg('dp',[['on','Dampener on'],['off','Dampener off']],S.damp?'on':'off')}<svg id="wave" width="100%" height="84" aria-hidden="true"></svg><p id="dpt"></p><button class="go" id="dpb">Pluck the strings</button>`,
+  on(){const f=()=>{const w=$('wave').clientWidth||300,d=S.damp?.045:.5;let p='';for(let i=0;i<=w;i+=1){const t=i/w*.6;p+=(i?'L':'M')+i+' '+(42-38*Math.exp(-t/d)*Math.sin(i*.55)).toFixed(1)}$('wave').innerHTML=`<path d="${p}" fill="none" stroke="#0d2348" stroke-width="2"/>`;$('dpt').textContent=S.damp?'A dull thud. The ringing dies almost at once.':'A bright ping that rings on. The ball left the strings long before you heard most of it, so the shot is the same.'};f();
+   bind('dp',v=>{S.damp=v==='on';c('ghost');f();c('pluck')});$('dpb').onclick=()=>c('pluck')}},
+ pallet:{h:`<h3>Move your knuckle</h3>${seg('hand',[['r','Right-handed'],['l','Left-handed']],S.left?'l':'r')}<svg class="oct" id="oct" viewBox="-115 -105 230 210" role="group" aria-label="Handle seen from the butt end"></svg><p id="bvt"></p><p class="small">Looking at the butt end with the racket on its edge. The number is where the base knuckle of your index finger sits.</p>`,
+  on(){const N={1:['Eastern backhand','Closes the face for one-handed backhands and gives kick serves extra spin.'],2:['Continental','The one for serves, volleys and slices. Flat topspin forehands are awkward from here.'],3:['Eastern forehand','Like shaking hands with the racket. Flat, fast drives with moderate topspin.'],4:['Semi-western','The modern forehand. The face starts closed, so you can swing up hard and still keep it in.'],5:['Western','Heavy topspin and great on high balls, but low ones are miserable.'],6:['Past western','Almost nobody hits a forehand from here.'],7:['Backhand side','Used for some extreme topspin backhands.'],8:['Extreme eastern backhand','A lot of topspin on a one-handed backhand.']};
+   const f=()=>{const s=S.left?-1:1,pt=(a,r)=>[Math.sin(a)*r*s,-Math.cos(a)*r],q=.3927;$('oct').innerHTML=[1,2,3,4,5,6,7,8].map(k=>{const a=(k-1)*.7854,A=pt(a-q,98),B=pt(a+q,98),C=pt(a+q,52),D=pt(a-q,52),L=pt(a,70),on=k===S.bev;return`<g data-b="${k}" tabindex="0" role="button" aria-pressed="${on}" aria-label="Bevel ${k}, ${N[k][0]}"><path d="M${A}L${B}L${C}L${D}Z" fill="${on?'#dcf02a':'#fff'}" stroke="#0d2348" stroke-width="2"/><text x="${L[0]}" y="${L[1]}" fill="#0d2348">${k}</text></g>`}).join('');$('bvt').innerHTML=`<b>${N[S.bev][0]}.</b> ${N[S.bev][1]}`;c('bevel')};f();
+   const go=(k,foc)=>{S.bev=+k;f();if(foc)$('oct').querySelector(`[data-b="${k}"]`).focus()};$('oct').onclick=e=>{const g=e.target.closest('g');if(g)go(g.dataset.b)};$('oct').onkeydown=e=>{const g=e.target.closest('g');if(g&&(e.key==='Enter'||e.key===' ')){e.preventDefault();if(!e.repeat)go(g.dataset.b,1)}};bind('hand',v=>{S.left=v==='l';f()})}},
+ grip:{h:`<h3>Find your size</h3>${sl('gs','Distance around the handle',0,5,S.size)}<p id="gst"></p><p class="small">Quick test: hold your racket in a forehand grip. Your other index finger should just fit in the gap between your fingertips and palm.</p>`,
+  on(){const Z=[[4,0,0,'Junior and very small hands.'],[4,1,8,'Small hands.'],[4,1,4,'Small to medium. Popular with spin hitters who want a loose wrist.'],[4,3,8,'Medium. One of the most common adult sizes.'],[4,1,2,'Large hands.'],[4,5,8,'Very large hands, and hard to find in stores.']],f=()=>{const z=Z[S.size];$('gsv').innerHTML=fr(z[0],z[1],z[2])+' in';$('gs').setAttribute('aria-valuetext',z[1]?`4 and ${z[1]} over ${z[2]} inches`:'4 inches');$('gst').innerHTML=`<b>Size ${S.size}.</b> ${z[3]} In between sizes? Go smaller, since an overgrip adds about ${'<span class="frac" style="margin:0"><span>1</span><span>16</span></span>'} in.`};f();$('gs').oninput=e=>{S.size=+e.target.value;f();c('grip')}}},
+ cap:{h:`<h3>Move the balance</h3>${sl('ld','Add up to 0.5 oz',-100,100,S.lead,5)}<p id="ldt"></p><button class="go" id="ldb"></button><p class="small">Starts from an 11 oz racket that balances 12.7 in from the butt. The middle of a 27 in racket is 13.5 in.</p>`,
+  on(){const f=()=>{const b=has?api.balance():12.7,m=Math.abs(S.lead)/200,d=b-13.5;$('ldv').textContent=S.lead?`${m.toFixed(2)} oz ${S.lead>0?'at the tip':'in the cap'}`:'none added';$('ldt').innerHTML=`<b>Balances at ${b.toFixed(1)} in, ${Math.abs(d).toFixed(1)} in ${d<0?'head-light':'head-heavy'}.</b> ${S.lead>15?'More mass behind the ball, so more power, but slower to swing and to get around on returns.':S.lead<-15?'The whole racket is heavier, but the head still whips around easily. Good at the net.':'A typical head-light setup for an all-court player.'}`;$('ldb').textContent=S.bal?'Back to the cap':'Balance it on a point';$('dock').hidden=S.bal};f();
+   $('ld').oninput=e=>{S.lead=+e.target.value;if(!S.bal){S.bal=true;c('free');c('look')}f();c('bal')};$('ldb').onclick=()=>{S.bal=!S.bal;c('free');c('look');c('bal');f()}}}};
+const intro=`<h2>Eight parts, one swing</h2><p>Tap any part to isolate it and run a quick experiment on it. Drag the racket to spin it. Zoom with the + and − buttons, by scrolling, or by pinching.</p><p>If you only change one thing on your racket, change the strings. They are the only part that touches the ball, and a fresh set costs far less than a new frame.</p>`;
+/* a row of color choices, with a last one that opens any color at all */
+const palette=(id,v,label)=>`<div class="sw" id="${id}" role="group" aria-label="${label}">${Object.entries(GEAR.COLORS).map(([k,[n,x]])=>`<button data-v="${k}" aria-pressed="${k===v}" aria-label="${n}" title="${n}" style="--c:${x}"></button>`).join('')}<label class="any ${v[0]==='#'?'on':''}" title="Any color"><input type="color" value="${GEAR.hex(v)}" aria-label="Any color"></label></div>`;
+const parts=(id,o,v,g)=>`<div class="pk" id="${id}">${Object.entries(o).map(([k,n])=>`<button data-v="${k}" aria-pressed="${k===v}"><i style="--c:${GEAR.hex(g[k])}"></i>${n}</button>`).join('')}</div>`;
+/* pick a part, then its color. get and set read and change the saved choices */
+function painter(slot,names,get,set,cur,onCur){const hide=()=>slot.dataset.hide?.split(' ')||[];const show=()=>{const g=get(),o=Object.fromEntries(Object.entries(names).filter(([k])=>!hide().includes(k)));if(!o[cur]){cur=Object.keys(o)[0];onCur(cur)}
+  slot.innerHTML=`${parts(slot.id+'P',o,cur,g)}<div class="swrow"><h3>${names[cur]} color</h3>${palette(slot.id+'C',g[cur],names[cur]+' color')}</div>`;
+  $(slot.id+'P').onclick=e=>{const b=e.target.closest('button');if(!b)return;cur=b.dataset.v;onCur(cur);show();$(slot.id+'P').querySelector(`[data-v=${cur}]`).focus()};
+  const col=(v,foc)=>{set(cur,v);const bar=$(slot.id+'C');$(slot.id+'P').querySelector(`[data-v=${cur}] i`).style.setProperty('--c',GEAR.hex(v));for(const b of bar.querySelectorAll('button'))b.setAttribute('aria-pressed',b.dataset.v===v);bar.querySelector('.any').classList.toggle('on',v[0]==='#');bar.querySelector('input').value=GEAR.hex(v)};
+  $(slot.id+'C').onclick=e=>{const b=e.target.closest('button');if(b)col(b.dataset.v)};$(slot.id+'C').querySelector('input').oninput=e=>col(e.target.value)};show();return{show,to:k=>{if(names[k]&&!hide().includes(k)){cur=k;onCur(k);show()}}}}
+const sub=()=>`<div class="seg tabs2" id="cside">${[['racket','Racket'],['player','Player']].map(([k,n])=>`<button data-v="${k}" aria-pressed="${k===S.side}">${n}</button>`).join('')}</div>`;
+function custom(){$('body').innerHTML=sub()+(S.side==='player'?playerHTML():racketHTML());bind('cside',v=>{if(v===S.side)return;S.side=v;S.near=false;c('free');c('look');custom();stage()});(S.side==='player'?playerOn:racketOn)()}
+const racketHTML=()=>`<h2>Your racket</h2><div class="lab"><h3>Model</h3>${seg('gm',Object.entries(GEAR.MODELS).map(([k,m])=>[k,m.n]),S.gear.model)}<p id="gmt"></p></div><p>Pick a part here or tap it on the racket, then give it a color.</p><div id="rk" style="display:grid;gap:16px"></div><div class="swrow"><h3>Dampener shape</h3>${seg('gd',Object.entries(GEAR.DAMPS),S.gear.damp)}</div><button id="greset">Start over</button>`;
+function racketOn(){const slot=$('rk'),hide=()=>slot.dataset.hide=S.gear.damp==='none'?'dampColor dampTrim':S.gear.damp==='button'?'':'dampTrim',save=()=>{GEAR.save(S.gear);$('gmt').textContent=GEAR.MODELS[S.gear.model].t;c('applyGear')};hide();$('gmt').textContent=GEAR.MODELS[S.gear.model].t;
+ const w=painter(slot,GEAR.PARTS,()=>S.gear,(k,v)=>{S.gear[k]=v;save()},S.part,k=>{S.part=k;c('ghost');if(S.near){c('free');c('look')}});onPart=k=>{S.near=true;w.to(k)};slot.addEventListener('click',e=>{if(e.target.closest('.pk button')){S.near=true;c('free');c('look')}},true);
+ bind('gm',v=>{S.gear.model=v;save()});bind('gd',v=>{S.gear.damp=v;hide();save();w.show()});$('greset').onclick=()=>{S.gear={...GEAR.START};S.near=false;GEAR.save(S.gear);c('applyGear');c('look');custom()}}
+const segs=(id,k)=>`<div class="seg ${Object.keys(GEAR.CHOICE[k]).length>4?'wrap3':''}" id="${id}">${Object.entries(GEAR.CHOICE[k]).map(([v,n])=>`<button data-v="${v}" aria-pressed="${v===S.look[k]}">${n}</button>`).join('')}</div>`;
+const playerHTML=()=>`<h2>Your player</h2>${segs('lbody','body')}<div class="swrow"><h3>Skin</h3><div class="sw" id="lskin">${GEAR.SKINS.map((x,i)=>`<button data-v="${i}" aria-pressed="${i===S.look.skin}" aria-label="Skin tone ${i+1}" style="--c:${x}"></button>`).join('')}</div></div><div class="swrow"><h3>Hair</h3>${segs('lstyle','style')}<div class="sw" id="lhair">${Object.entries(GEAR.HAIRS).map(([k,[n,x]])=>`<button data-v="${k}" aria-pressed="${k===S.look.hair}" aria-label="${n}" title="${n}" style="--c:${x}"></button>`).join('')}</div></div><div class="swrow"><h3>Hat</h3>${segs('lhat','hat')}</div><div class="swrow"><h3>Bottoms</h3>${segs('lbottom','bottom')}</div><div class="swrow"><h3>Colors</h3></div><div id="wr" style="display:grid;gap:18px;margin-top:-14px"></div><button id="lreset">Start over</button>`;
+function playerOn(){const slot=$('wr'),hide=()=>slot.dataset.hide=S.look.hat==='none'?'hatColor':'',save=()=>{GEAR.saveLook(S.look);dress?.wear(GEAR.outfit(S.look))};hide();const w=painter(slot,GEAR.WEAR,()=>S.look,(k,v)=>{S.look[k]=v;save()},S.piece,k=>{S.piece=k;dress?.focus(k)});onPart=()=>{};
+ bind('lbody',v=>{const was=S.look.style;S.look.body=v;/* a new body starts with hair to match, unless you already chose something else */if(v==='girl'){if(was==='short')S.look.style='tail';if(S.look.bottom==='shorts')S.look.bottom='skirt'}else{if(was==='tail')S.look.style='short';if(S.look.bottom==='skirt')S.look.bottom='shorts'}save();if(S.look.style!==was)for(const b of $('lstyle').children)b.setAttribute('aria-pressed',b.dataset.v===S.look.style);for(const b of $('lbottom').children)b.setAttribute('aria-pressed',b.dataset.v===S.look.bottom)});
+ for(const[id,k]of[['lstyle','style'],['lhat','hat'],['lbottom','bottom'],['lhair','hair']])bind(id,v=>{S.look[k]=v;hide();save();if(k==='hat')w.show();dress?.focus(k==='bottom'?'shorts':'hatColor')});bind('lskin',v=>{S.look.skin=+v;save()});$('lreset').onclick=()=>{S.look={...GEAR.LOOK};save();custom()}}
+/* swap the racket on the stage for the player while the player is being dressed */
+async function stage(){const want=S.mode==='custom'&&S.side==='player'&&$('play').hidden,n=++dressing;$('ttl').textContent=S.mode!=='custom'?'Tennis racket, taken apart':S.side==='player'?'Your player':'Your racket';$('gl').style.visibility=want?'hidden':'';
+ if(!want){if(dress){dress.stop();dress=null}$('wear').hidden=true;return}if(dress)return;
+ try{const m=await import('./dresser.js');if(n!==dressing)return;const old=$('wear'),cv=old.cloneNode();old.replaceWith(cv);cv.hidden=false;dress=m.start(cv,GEAR.outfit(S.look),GEAR.racket(S.gear));if(window.__noloop)window.__dress=dress}catch(e){console.error(e)}}
+function draw(){document.querySelectorAll('#parts button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===S.sel));const h=S.mode==='custom';$('mA').setAttribute('aria-pressed',!h);$('mH').setAttribute('aria-pressed',h);$('parts').hidden=h;document.querySelector('.app').classList.toggle('dressing',h);$('dock').hidden=h||S.bal;$('reset').hidden=h;/* Customize has its own Fit button */stage();
+ if(h){custom();return}
+ if(!S.sel){$('body').innerHTML=intro;return}
+ const p=P[S.sel],L=['None','A little','Some','A lot'];
+ $('body').innerHTML=`<h2>${p.n}</h2><p>${p.t}</p><div class="lab">${LAB[p.k].h}</div><div class="fx" role="group" aria-label="How much it matters">${['Power','Spin','Control'].map((n,i)=>`<div class="${p.fx[i]===3?'max':''}"><span>${n}</span><span style="display:grid;grid-template-columns:1fr 60px;gap:10px;align-items:center"><i><b style="width:${p.fx[i]/3*100}%"></b></i><span>${L[p.fx[i]]}</span></span></div>`).join('')}</div>`;LAB[p.k].on()}
+pick=k=>{c('stop');S.bal=false;S.sel=k;if(k&&S.ex<.35){S.ex=.7;$('ex').value=70;$('exv').textContent='70%'}if(k==='damp'&&!S.damp){S.damp=true;if(S.gear.damp==='none')c('dampOn')}c('free');c('look');draw();$('dock').hidden=S.bal};
+const mode=m=>{if(S.mode===m)return;c('stop');S.mode=m;S.sel=null;S.bal=false;S.near=false;if(m==='custom'){S.damp=S.gear.damp!=='none'}c('free');c('look');draw()};
+$('mA').onclick=()=>mode('apart');$('mH').onclick=()=>mode('custom');
+$('mP').onclick=async()=>{const p=$('play');if(!p.hidden)return;p.hidden=false;$('pload').hidden=false;$('pload').textContent='Rolling out the court…';$('pmenu').hidden=$('phud').hidden=$('ppause').hidden=$('pesc').hidden=true;stage();const old=$('pgl'),nw=old.cloneNode();old.replaceWith(nw);
+ try{const m=await import('./play.js');await new Promise(r=>setTimeout(r,60));const g=await m.start({sound:S.sound,onExit:to=>{if(to==='custom'||to==='apart')mode(to);else stage();$(to==='custom'?'mH':to==='apart'?'mA':'mP').focus()}});if(window.__noloop)window.__g=g;$('pload').hidden=true;$('ppause').hidden=false;$('pgo').focus({preventScroll:true})}catch(e){console.error(e);$('pload').innerHTML='The court could not load on this device. <br><button id="pback" class="go" style="padding:0 20px;margin-top:14px">Back to the racket</button>';$('pback').onclick=()=>{p.hidden=true;stage()}}};
+$('ex').oninput=e=>{S.ex=e.target.value/100;$('exv').textContent=e.target.value+'%';if(S.sel){S.sel=null;c('stop');c('ghost');draw()}c('aim')};
+$('reset').onclick=()=>{if(dress)dress.fit();else{S.near=false;c('free');c('look')}};
+$('zooms').onclick=e=>{const k=e.target.closest('button')?.dataset.k;if(!k)return;if(k==='fit')$('reset').click();else{const f=k==='in'?.72:1/.72;dress?dress.zoom(f):c('zoom',f)}};
+$('snd').onclick=()=>{S.sound=!S.sound;$('snd').setAttribute('aria-pressed',S.sound)};
+draw();
+const h=window.claude?.hot;h?.snapshot?.(()=>({ex:S.ex,sel:S.sel,mode:S.mode,ra:S.ra,ten:S.ten,size:S.size,lead:S.lead,bev:S.bev,left:S.left}));
+const back=d=>{if(!d||!Object.keys(d).length)return;const{mode:m,sel,...r}=d;Object.assign(S,r);$('ex').value=S.ex*100;$('exv').textContent=Math.round(S.ex*100)+'%';c('bevel');if(m==='custom')mode('custom');else pick(sel||null)};
+h?.ready?h.ready(back):back(h?.data);
+/* the game is the front page. #racket and #customize open the other two */
+const at=location.hash;if(at==='#customize')mode('custom');else if(at!=='#racket')$('mP').click()}
+
+/* ---------- admin ----------
+   Press Control on its own, then type z q v m within a few seconds. It opens every location, and the same again puts things back.
+   What you have really won is stored separately and never changes. */
+{let got='',till=0;const CODE='zqvm',flip=()=>{const on=GEAR.read('racket-admin')!==true;GEAR.write('racket-admin',on);window.dispatchEvent(new Event('admin'));document.getElementById('toast')?.remove();const t=document.createElement('p');t.id='toast';t.setAttribute('role','status');t.textContent=on?'Admin on: everything is unlocked':'Admin off';document.body.append(t);setTimeout(()=>t.remove(),2700)};
+addEventListener('keydown',e=>{if(e.key==='Control'){if(!e.repeat){got='';till=performance.now()+5000}return}if(performance.now()>till||e.metaKey||e.altKey||e.repeat)return;const k=e.code.slice(3).toLowerCase();if(e.code!=='Key'+k.toUpperCase()||k!==CODE[got.length]){till=0;return}e.preventDefault();e.stopImmediatePropagation();got+=k;if(got===CODE){till=0;flip()}},true);
+document.getElementById('padoff').onclick=flip}
+if(!T){$('wait').textContent='The 3D library did not load. Check your connection and refresh.';ui({})}else boot();
+}
+</script>
+</body>
+</html>
