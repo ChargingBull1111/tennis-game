@@ -1,14 +1,14 @@
-// Blue school courts.
+// Cardinal Gibbons: blue school courts. The logo sits in this folder; set LOGO to null for plain text instead.
 import * as T from 'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.min.js';
 import { box, cyl, bar, merge, M4, canvas } from '../court.js';
-const LOGO = null;
+const LOGO = 'school-logo.png';
 export default async K => {
   const { rnd, std, put, add } = K;
   K.sky({ top: [.10, .33, .74], low: [.60, .78, .94], clouds: .8 }); K.surface({ inside: [.022, .095, .36], outside: [.05, .19, .47] }); K.grass('#4c6a2e'); K.net({ post: '#16263f' }); K.fence({ screen: '#10284f', frame: '#20252c' }); K.benches(); K.bag(); K.chair();
   K.lamps([[-10.6, -11], [10.6, -11], [-10.6, 9], [10.6, 9]]);
   /* the logo goes where courts usually carry one: behind each baseline and on the windscreens */
   let art = null, ratio = 1; if (LOGO) { art = await new T.TextureLoader().loadAsync(new URL(LOGO, import.meta.url).href); art.colorSpace = T.SRGBColorSpace; art.anisotropy = 8; ratio = art.image.width / art.image.height }
-  const name = K.text('HOME OF THE ACES'), tennis = K.text('TENNIS'), mark = (h, at, rot) => art ? K.decal(art, h * ratio, h, at, rot) : K.decal(name, h * 5.12, h, at, rot), flat = [-Math.PI / 2, 0, 0];
+  const name = K.text('CARDINAL GIBBONS'), tennis = K.text('TENNIS'), mark = (h, at, rot) => art ? K.decal(art, h * ratio, h, at, rot) : K.decal(name, h * 5.12, h, at, rot), flat = [-Math.PI / 2, 0, 0];
   mark(art ? 2.6 : 1.7, [0, .006, -15.6], flat); mark(art ? 2.2 : 1.5, [0, .006, 15.4], flat);
   if (art) { K.decal(name, 6.1, 1.2, [-5.4, 1.12, -19.55], [0, 0, 0]); K.decal(tennis, 6.1, 1.2, [5.4, 1.12, -19.55], [0, 0, 0]); mark(1.7, [0, 1.12, -19.55], [0, 0, 0]) } else { K.decal(name, 6.6, 1.29, [-4.6, 1.12, -19.55], [0, 0, 0]); K.decal(tennis, 6.6, 1.29, [4.6, 1.12, -19.55], [0, 0, 0]) }
   for (const s of [-1, 1]) for (const z of [-11, 9]) mark(art ? 1.7 : 1.25, [s * 9.70, 1.12, z], [0, -s * Math.PI / 2, 0]);

@@ -49,14 +49,16 @@ function clean(t) {
 }
 export const load = () => clean(read('racket-tour')), save = t => write('racket-tour', t);
 
-/* ---------- locations: open holds the ones you have won, owed is how many you may still pick, easy is 1 when an Easy win is waiting for its second ---------- */
+/* ---------- locations: open holds the ones you have won, owed is how many you may still pick ---------- */
 const LOCKED = Object.keys(PLACES).filter(k => PLACES[k].lock), raw = read('racket-open') || {};
-export const vault = { open: Array.isArray(raw.open) ? LOCKED.filter(k => raw.open.includes(k) || (k === 'theme' && raw.open.includes('disney')) /* its name before */) : [], owed: 0, easy: raw.easy === 1 ? 1 : 0 }; const left = () => LOCKED.filter(k => !vault.open.includes(k)); vault.owed = int(raw.owed, 0, 99) ? Math.min(raw.owed, left().length) : 0;
+export const vault = { open: Array.isArray(raw.open) ? LOCKED.filter(k => raw.open.includes(k) || (k === 'theme' && raw.open.includes('disney')) /* its name before */) : [], owed: 0 }; const left = () => LOCKED.filter(k => !vault.open.includes(k)); vault.owed = Math.min((int(raw.owed, 0, 99) ? raw.owed : 0) + (raw.easy === 1 ? 1 : 0), left().length); if (raw.easy === 1) write('racket-open', vault); /* Easy used to need two wins: one that was waiting now counts in full */
 /* the admin shortcut opens everything without touching what has been won */
 export const admin = () => read('racket-admin') === true;
 export const isOpen = k => own(PLACES, k) && (!PLACES[k].lock || admin() || vault.open.includes(k)), locked = left;
-/* what a tournament win is worth: two picks on Hard, one on Medium, and one for every two wins on Easy. Returns the picks it earned */
-export const earn = level => { if (!left().length) return 0; let n = level === 'hard' ? 2 : 1; if (level === 'easy') { n = vault.easy; vault.easy = 1 - vault.easy } const was = vault.owed; vault.owed = Math.min(vault.owed + n, left().length); write('racket-open', vault); return vault.owed - was };
+/* how many locations a tournament win is worth */
+export const WORTH = { easy: 1, medium: 2, hard: 3 };
+/* adds a win's picks, never more than are left. Returns the picks it earned */
+export const earn = level => { if (!left().length) return 0; const was = vault.owed; vault.owed = Math.min(vault.owed + (WORTH[level] || 1), left().length); write('racket-open', vault); return vault.owed - was };
 export const unlock = k => { if (!vault.owed || !left().includes(k)) return false; vault.open.push(k); vault.owed--; write('racket-open', vault); return true };
 
 /* the bracket as a small table of columns, with you picked out */
