@@ -78,6 +78,7 @@ export class Player {
   sample(t) { const K = this.swing.k; let i = 0; while (i < K.length - 2 && t > K[i + 1][0]) i++; const p = K[Math.max(0, i - 1)][1], a = K[i][1], b = K[i + 1][1], c = K[Math.min(K.length - 1, i + 2)][1], u = clamp((t - K[i][0]) / (K[i + 1][0] - K[i][0]), 0, 1), u2 = u * u, u3 = u2 * u, f = (P, A, Bb, C) => .5 * (2 * A + (Bb - P) * u + (2 * P - 5 * A + 4 * Bb - C) * u2 + (3 * A - P - 3 * Bb + C) * u3), v = k => V(f(p[k].x, a[k].x, b[k].x, c[k].x), f(p[k].y, a[k].y, b[k].y, c[k].y), f(p[k].z, a[k].z, b[k].z, c[k].z)); return { h: v('h'), d: v('d').normalize(), n: v('n').normalize(), y: f(p.y, a.y, b.y, c.y) } }
 
   update(dt) {
+    dt = Math.max(0, dt); /* time running backwards, even for one frame, divides by zero in soft() and the arms vanish for good */
     const b = this.b, sp = Math.hypot(this.vel.x, this.vel.z); this.pos.addScaledVector(this.vel, dt);
     /* where the legs point: run forwards or sideways, backpedal when retreating */
     let tgt = 0, back = 1; if (sp > .35) { const vx = this.vel.x * this.s, vz = this.vel.z * this.s; if (vz > .25 * sp && vz > .6) { back = -1; tgt = Math.atan2(vx, vz) } else tgt = Math.atan2(-vx, -vz); tgt = clamp(tgt, -1.35, 1.35) } /* the hips turn first and pull the shoulders and the racket after them */
