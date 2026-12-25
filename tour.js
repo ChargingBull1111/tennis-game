@@ -13,13 +13,13 @@ export const BOTS = {
   bram: { n: 'Bram', s: 'All-rounder', t: 'No big weapon, no weak spot.', mod: {}, look: { style: 'short', hat: 'visor', hatColor: '#dff5ee', shirt: '#1d8a80', trim: '#dff5ee', shorts: '#16343a', skin: '#d9a585', hair: '#a8552a' } }
 };
 export const ROUNDS = ['quarterfinal', 'semifinal', 'final'];
-/* where each round sits on the scale 0 = Easy, 1 = Medium, 2 = Hard. Every row climbs, and rows overlap: a first round is a little easier
-   than the final one difficulty down, and the semifinal is harder than it */
-export const STEP = { easy: [0, .3, .65], medium: [.5, 1, 1.4], hard: [1.15, 1.7, 2.1] };
+/* where each round sits on the scale 0 = Easy, 1 = Medium, 2 = Hard. Below 0 is softer than Easy. Every row climbs, and rows overlap: the Easy final is
+   as hard as the first round on Medium. MATCH is a single match on Easy, softer than the Easy that Rally uses */
+export const MATCH = -.3, STEP = { easy: [-.4, 0, .5], medium: [.5, 1, 1.4], hard: [1.15, 1.7, 2.1] };
 /* the numbers for one opponent: between two levels, then nudged by style */
 export function strength(LEVEL, d, mod = {}) {
   const [a, b, k] = d < 1 ? [LEVEL.easy, LEVEL.medium, d] : [LEVEL.medium, LEVEL.hard, d - 1], mix = (x, y) => x + (y - x) * k, o = {};
-  for (const f in a) { const m = mod[f] || 1; o[f] = Array.isArray(a[f]) ? a[f].map((x, i) => mix(x, b[f][i]) * m) : mix(a[f], b[f]) * m } o.lob = Math.min(.8, .42 * (mod.lob || 1)); return o
+  for (const f in a) { const m = mod[f] || 1; o[f] = Array.isArray(a[f]) ? a[f].map((x, i) => mix(x, b[f][i]) * m) : mix(a[f], b[f]) * m } /* softer than Easy: they also miss more, and your timing matters less, which is what new players need most */ if (d < 0) { o.err *= 1 - d * 1.6; o.win *= 1 - d * .5 } o.lob = Math.min(.8, .42 * (mod.lob || 1)); return o
 }
 
 /* ---------- the bracket ----------
@@ -53,16 +53,24 @@ function clean(t) {
 export const load = () => clean(read('racket-tour')), save = t => write('racket-tour', t);
 
 /* ---------- locations: open holds the ones you have won, owed is how many you may still pick ---------- */
-const LOCKED = Object.keys(PLACES).filter(k => PLACES[k].lock), raw = read('racket-open') || {};
-export const vault = { open: Array.isArray(raw.open) ? LOCKED.filter(k => raw.open.includes(k) || (k === 'theme' && raw.open.includes('disney')) /* its name before */) : [], owed: 0 }; const left = () => LOCKED.filter(k => !vault.open.includes(k)); vault.owed = Math.min((int(raw.owed, 0, 99) ? raw.owed : 0) + (raw.easy === 1 ? 1 : 0), left().length); if (raw.easy === 1) write('racket-open', vault); /* Easy used to need two wins: one that was waiting now counts in full */
+/* picks says how many each tournament win was worth, by its draw, so the same win from two devices counts once. owed is all of them minus the ones used */
+const LOCKED = Object.keys(PLACES).filter(k => PLACES[k].lock), num = Math.random; export const vault = { open: [], owed: 0, picks: {} }; const left = () => LOCKED.filter(k => !vault.open.includes(k));
+const owe = () => vault.owed = Math.max(0, Math.min(Object.values(vault.picks).reduce((a, b) => a + b, 0) - vault.open.length, left().length));
+function unpack() {
+  const raw = read('racket-open') || {}; vault.open = Array.isArray(raw.open) ? LOCKED.filter(k => raw.open.includes(k) || (k === 'theme' && raw.open.includes('disney')) /* its name before */) : [];
+  if (raw.picks && typeof raw.picks === 'object' && !Array.isArray(raw.picks)) { vault.picks = Object.fromEntries(Object.entries(raw.picks).filter(([k, v]) => /^[a-z0-9:, -]{1,90}$/.test(k) && int(v, 1, 99)).slice(0, 80)); owe(); return }
+  /* saved before picks were kept: what was opened and what was owed become one win. Easy used to need two wins, and one that was waiting now counts in full */
+  const n = vault.open.length + Math.min((int(raw.owed, 0, 99) ? raw.owed : 0) + (raw.easy === 1 ? 1 : 0), left().length); vault.picks = n ? { ['old:' + num().toString(36).slice(2) + num().toString(36).slice(2)]: n } : {}; owe(); if (n) write('racket-open', vault)
+}
+unpack(); globalThis.addEventListener?.('synced', unpack);
 /* the admin shortcut opens everything without touching what has been won */
 export const admin = () => read('racket-admin') === true;
 export const isOpen = k => own(PLACES, k) && (!PLACES[k].lock || admin() || vault.open.includes(k)), locked = left;
 /* how many locations a tournament win is worth */
 export const WORTH = { easy: 1, medium: 2, hard: 3 };
 /* adds a win's picks, never more than are left. Returns the picks it earned */
-export const earn = level => { if (!left().length) return 0; const was = vault.owed; vault.owed = Math.min(vault.owed + (WORTH[level] || 1), left().length); write('racket-open', vault); return vault.owed - was };
-export const unlock = k => { if (!vault.owed || !left().includes(k)) return false; vault.open.push(k); vault.owed--; write('racket-open', vault); return true };
+export const drawId = t => `${t.level}:${t.order}`, earn = (level, id = 'win:' + num().toString(36).slice(2)) => { if (!left().length || own(vault.picks, id)) return 0; const n = Math.min(WORTH[level] || 1, left().length - vault.owed); if (n > 0) vault.picks[id] = n; owe(); write('racket-open', vault); return Math.max(0, n) };
+export const unlock = k => { if (!vault.owed || !left().includes(k)) return false; vault.open.push(k); owe(); write('racket-open', vault); return true };
 
 /* the bracket as a small table of columns, with you picked out */
 const name = id => id === 'you' ? 'You' : id ? BOTS[id].n : '';
