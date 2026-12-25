@@ -195,6 +195,7 @@ kbd{font:700 .86em/1 Barlow,system-ui,sans-serif;background:#fff;color:var(--ink
 @media(max-width:340px){#pmenu{padding:14px 14px}#pmenu .seg{gap:5px}#pmenu .seg button{font-size:14px;padding:0 2px}#pkeyset div{grid-template-columns:1fr 1fr!important}#pkeyset span{grid-column:1/-1}}@media(max-width:300px){#pmenu .seg{grid-auto-flow:row}}
 @media(min-width:861px){#pmenu{left:auto;right:0;top:0;bottom:0;transform:none;width:var(--side);max-height:none;border-radius:0;padding:24px var(--pad);gap:28px;align-content:start;grid-auto-rows:max-content}#pnav button{min-height:46px;font-size:16px}}
 #ppaused{position:absolute;inset:0;z-index:3;display:grid;place-items:center;padding:12px;overflow:auto;background:rgba(9,25,54,.55)}#ppaused>div{width:min(360px,100%);background:#fff;color:var(--ink);border-radius:14px;padding:22px 24px 24px;display:grid;gap:12px}#ppaused h2{font-size:38px;font-weight:800;margin:0}#ppaused p{margin:0 0 6px;font-size:16px;line-height:1.4}#ppaused p:empty{display:none}#ppaused button{min-height:54px;font-weight:600;font-size:18px;background:var(--soft)}#ppaused #pkeep{background:var(--ball)}#ppaused #pkeep:hover{background:#e8fa4a}
+#ppaused .tell{background:none;min-height:44px;font-size:16px;text-decoration:underline}#ptell{display:grid;gap:8px;margin-top:20px}#ptell button{background:#fff;font-weight:600}#pmenu #ptell p{font-size:14px;color:var(--mute)}
 #play:has(#ppaused:not([hidden])) #ppause{display:none}#play.still #pmsg,#play.still #pesc{animation-play-state:paused}
 #pcount{position:absolute;left:0;right:0;top:30%;margin:0;text-align:center;pointer-events:none;font:800 clamp(90px,17vw,170px)/1 "Barlow Semi Condensed","Arial Narrow",sans-serif;color:var(--ball);text-shadow:0 4px 22px rgba(5,20,50,.6)}
 #pveil{position:absolute;inset:0;display:grid;align-content:center;justify-items:center;gap:8px;padding:20px;text-align:center;background:var(--deep)}#pveil b{font:800 clamp(120px,24vw,260px)/.9 "Barlow Semi Condensed","Arial Narrow",sans-serif;color:var(--ball)}#pveil p{margin:0;font-size:18px}#pveil b+p{font:800 clamp(28px,3.6vw,44px)/1.1 "Barlow Semi Condensed","Arial Narrow",sans-serif}
@@ -215,7 +216,7 @@ kbd{font:700 .86em/1 Barlow,system-ui,sans-serif;background:#fff;color:var(--ink
     <div id="pjoy" hidden><i></i></div>
   </div>
   <p id="pcount" hidden></p>
-  <div id="ppaused" role="dialog" aria-modal="true" aria-labelledby="ppausedh" hidden><div><h2 id="ppausedh">Paused</h2><p id="ppausedt"></p><button id="pkeep">Keep playing</button><button id="pagain">Restart</button><button id="ptomenu">Go to the menu</button></div></div>
+  <div id="ppaused" role="dialog" aria-modal="true" aria-labelledby="ppausedh" hidden><div><h2 id="ppausedh">Paused</h2><p id="ppausedt"></p><button id="pkeep">Keep playing</button><button id="pagain">Restart</button><button id="ptomenu">Go to the menu</button><button class="tell" data-report data-online hidden>Report a bug or idea</button></div></div>
   <div id="pmenu" hidden>
     <div class="modes" id="pnav" role="group" aria-label="Sections"><button data-to="play" aria-pressed="true">Play</button><button data-to="custom">Customize</button><button data-to="stats">Stats</button><button data-to="apart">Take it apart</button></div>
     <h2>Play</h2>
@@ -235,6 +236,7 @@ kbd{font:700 .86em/1 Barlow,system-ui,sans-serif;background:#fff;color:var(--ink
     <details id="pset"><summary>Settings</summary>
     <div class="opts"><label><input type="checkbox" id="pguide" checked>Timing guide</label><label><input type="checkbox" id="psound" checked>Sound</label></div>
     <div class="keys"><h3>Keys</h3><p>Click a key, then press the one you want.</p><div id="pkeyset"></div><p id="pknote" role="status"></p><button id="pkreset" hidden>Use the original keys</button></div>
+    <div id="ptell" data-online hidden><button data-report>Report a bug or idea</button><p>The game counts visits, matches, how points were won, when people quit, and how smoothly it runs, with the mode, difficulty and location. It uses a random number for this device, never your name.</p></div>
     </details>
     <div id="pgos"><button class="go" id="pgo">Start playing</button><button id="pzero" hidden>Restart</button></div><button id="pquit" hidden>Quit this tournament</button>
   </div>
@@ -243,6 +245,7 @@ kbd{font:700 .86em/1 Barlow,system-ui,sans-serif;background:#fff;color:var(--ink
 <script src="gear.js"></script>
 <script src="wins.js"></script>
 <script src="stats.js"></script>
+<script src="online.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
 <script>
 {
@@ -629,7 +632,7 @@ addEventListener('unlocked',e=>{if(!e.detail.length)return;line.push(e.detail);i
    Press Control on its own, then type z q v m within a few seconds. It opens every location, and the same again puts things back.
    What you have really won is stored separately and never changes. */
 {let got='',till=0;const CODE='zqvm',flip=()=>{const on=GEAR.read('racket-admin')!==true;GEAR.write('racket-admin',on);window.dispatchEvent(new Event('admin'));document.getElementById('toast')?.remove();const t=document.createElement('p');t.id='toast';t.setAttribute('role','status');t.textContent=on?'Admin on: everything is unlocked':'Admin off';document.body.append(t);setTimeout(()=>t.remove(),2700)};
-addEventListener('keydown',e=>{if(e.key==='Control'){if(!e.repeat){got='';till=performance.now()+5000}return}if(performance.now()>till||e.metaKey||e.altKey||e.repeat)return;const k=e.code.slice(3).toLowerCase();if(e.code!=='Key'+k.toUpperCase()||k!==CODE[got.length]){till=0;return}e.preventDefault();e.stopImmediatePropagation();got+=k;if(got===CODE){till=0;flip()}},true);
+addEventListener('keydown',e=>{if(e.key==='Control'){if(!e.repeat){got='';till=performance.now()+5000}return}if(performance.now()>till||e.metaKey||e.altKey||e.repeat||e.target.closest?.('textarea'))return;const k=e.code.slice(3).toLowerCase();if(e.code!=='Key'+k.toUpperCase()||k!==CODE[got.length]){till=0;return}e.preventDefault();e.stopImmediatePropagation();got+=k;if(got===CODE){till=0;flip()}},true);
 document.getElementById('padoff').onclick=flip}
 if(!T){$('wait').textContent='The 3D library did not load. Check your connection and refresh.';ui({})}else boot();
 }
