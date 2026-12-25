@@ -2,7 +2,7 @@
 import * as T from 'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.min.js';
 import B from './body.js';
 import { racketMesh } from './court.js';
-import { figure, frame, materials, LEAN } from './figure.js';
+import { figure, frame, materials, LEAN, REST, bubble, BUB } from './figure.js';
 const raw = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer;
 const clips = {}; for (const k in B.clips) { const c = B.clips[k]; clips[k] = { d: c.d, f: c.f, t: Object.fromEntries(Object.entries(c.t).map(([n, v]) => [n, new Int16Array(raw(v))])) } }
 const ID = Object.fromEntries(B.names.map((n, i) => [n, i]));
@@ -45,16 +45,17 @@ export class Player {
     this.sway = V(); this.lean = V(); this.was = V(); this.hopT = 9; this.hold = 1; this.blink = 2; this.swish = [0, 0, 0, 0]; this.headAt = null; this.feet = { Left: { p: null, y: 0, t: 1 }, Right: { p: null, y: 0, t: 1 } }; this.shift = V(); this.roll = 0; this.eye = null;
     const bones = B.names.map((n, i) => { const b = new T.Bone(); b.name = n; b.position.fromArray(B.bp[i]); return b }); const root = new T.Group(); B.par.forEach((p, i) => p < 0 ? root.add(bones[i]) : bones[p].add(bones[i])); root.scale.setScalar(.01);
     this.b = Object.fromEntries(bones.map(b => [b.name, b])); const ib = new Float32Array(raw(B.ib)), inv = bones.map((_, i) => new T.Matrix4().fromArray(ib, (B.same[i] ?? i) * 16)); this.sk = new T.Skeleton(bones, inv);
-    this.u = { cSkin: { value: new T.Color() }, cHair: { value: new T.Color() }, cTrim: { value: new T.Color() }, uBlink: { value: 0 }, uGirl: { value: 0 } }; this.root = new T.Group(); this.root.add(root); scene.add(this.root);
+    this.u = { cSkin: { value: new T.Color() }, cHair: { value: new T.Color() }, cTrim: { value: new T.Color() }, uBlink: { value: 0 }, uGirl: { value: 0 }, uPat: { value: 0 }, uKick: { value: 0 }, cKick: { value: new T.Color() }, uStep: { value: new T.Vector2() } }; this.root = new T.Group(); this.root.add(root); scene.add(this.root);
     const m = materials(this.u); this.parts = {}; for (const k of ['skin', 'cloth']) { const q = this.parts[k] = new T.SkinnedMesh(new T.BufferGeometry(), m[k]); q.frustumCulled = false; q.castShadow = q.receiveShadow = true; q.bind(this.sk, new T.Matrix4()); this.root.add(q) } this.wear(look);
     this.racket = racketMesh(racket); scene.add(this.racket); this.sweet = V()
   }
   /* change body, hair, hat or clothes */
   wear(look) { const Q = frame(look); this.k = Q.k; this.b.Hips.parent.scale.setScalar(.01 * Q.k); for (const [n, d] of [['Left', 1], ['Right', -1]]) { /* half at the collarbone, half at the arm, so the shirt widens evenly */ this.b[n + 'Shoulder'].position.x = B.bp[ID[n + 'Shoulder']][0] + d * Q.out * 50; this.b[n + 'Arm'].position.x = this.b[n + 'ArmTop'].position.x = B.bp[ID[n + 'Arm']][0] + d * Q.out * 50 } for (const n of ['Left', 'Right']) this.b[n + 'HandThumb1'].scale.setScalar(THUMB); this.b.Head.position.y = B.bp[ID.Head][1] + Q.neck * 100;
-    const f = figure(this.look_ = { ...LOOK, ...look }, this.u); for (const k of ['skin', 'cloth']) { this.parts[k].geometry.dispose(); this.parts[k].geometry = f[k] } if (this.head) { this.b.Head.remove(this.head); this.head.traverse(o => { o.geometry?.dispose(); o.material?.dispose() }) } this.b.Head.add(this.head = f.head); this.tail = f.tail }
+    const f = figure(this.look_ = { ...LOOK, ...look, far: this.s < 0 }, this.u); for (const k of ['skin', 'cloth']) { this.parts[k].geometry.dispose(); this.parts[k].geometry = f[k] } if (this.head) { this.b.Head.remove(this.head); this.head.traverse(o => { o.geometry?.dispose(); o.material?.dispose() }) } this.b.Head.add(this.head = f.head); this.tails = f.tails; this.whirl = f.spin; this.drops = f.drops;
+    if (this.cape) { this.cape.g.removeFromParent(); this.cape.g.traverse(o => { o.geometry?.dispose(); o.material?.dispose() }) } this.cape = f.cape; if (this.cape) { this.b.Spine2.add(this.cape.g); this.flow = [.1, 0, 0, 0] } if (this.bubble) this.helmet(this.sealed) }
   setRacket(look, scene) { const r = racketMesh(look); r.position.copy(this.racket.position); r.quaternion.copy(this.racket.quaternion); this.racket.parent.add(r); this.racket.parent.remove(this.racket); this.racket.traverse(o => { o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose() }); this.racket = r }
   /* a glass bubble for places with no air */
-  helmet(on) { if (on && !this.bubble) { const m = new T.Mesh(new T.SphereGeometry(.215, 28, 20), new T.MeshPhysicalMaterial({ color: '#dff1ff', roughness: .04, transparent: true, opacity: .16, clearcoat: 1, side: 2, depthWrite: false })), r = new T.Mesh(new T.TorusGeometry(.135, .018, 8, 28).rotateX(Math.PI / 2), new T.MeshStandardMaterial({ color: '#e6e9ec', roughness: .35, metalness: .3 })); r.position.y = -.10; m.position.set(0, .07, .015); this.bubble = new T.Group(); this.bubble.add(m, r); this.bubble.scale.setScalar(100); this.b.Head.add(this.bubble) } if (this.bubble) this.bubble.visible = on }
+  helmet(on) { this.sealed = on; if (on && !this.bubble) { this.bubble = new T.Group(); const g = bubble(); g.position.set(...BUB.map((v, i) => v - REST.Head[i])); this.bubble.add(g); this.bubble.scale.setScalar(100); this.b.Head.add(this.bubble) } if (this.bubble) this.bubble.visible = !!on && this.look_.hat !== 'space' /* one is enough */ }
   toWorld(v) { return V(this.pos.x + v.x * this.s, v.y, this.pos.z + v.z * this.s) }
   dirW(v) { return V(v.x * this.s, v.y, v.z * this.s) }
   local(w) { return V((w.x - this.pos.x) * this.s, w.y, (w.z - this.pos.z) * this.s) }
@@ -121,7 +122,16 @@ export class Player {
     this.lh = this.grasp('Left', aim, D, rest ? this.dirW(V(-.55, -.3, 1).applyAxisAngle(UP, this.pose.y)) : null, g, dt); this.curl('Left', .30 + .70 * g);
     /* blinking, and hair that swings */
     this.blink -= dt; if (this.blink < 0) this.blink = 1.6 + Math.random() * 3.4; this.u.uBlink.value = this.blink < .14 ? Math.sin(this.blink / .14 * Math.PI) : 0;
-    if (this.tail && dt > 0) { const p = b.Head.getWorldPosition(V()), v = this.headAt ? p.clone().sub(this.headAt).divideScalar(dt) : V(); this.headAt = p; v.applyQuaternion(b.Head.getWorldQuaternion(qa).invert()); const w = this.swish, h = Math.min(dt, .03), f = (i, to) => { w[i + 2] += ((to - w[i]) * 130 - w[i + 2] * 11) * h; w[i] = clamp(w[i] + w[i + 2] * h, -.9, .9) }; f(0, clamp(v.z * .10 - v.y * .10, -.15, .7)); f(1, clamp(v.x * -.12, -.6, .6)); this.tail.rotation.set(w[0], 0, w[1]) }
+    if (this.tails && dt > 0) { const p = b.Head.getWorldPosition(V()), v = this.headAt ? p.clone().sub(this.headAt).divideScalar(dt) : V(); this.headAt = p; v.applyQuaternion(b.Head.getWorldQuaternion(qa).invert()); const w = this.swish, h = Math.min(dt, .03), f = (i, to) => { w[i + 2] += ((to - w[i]) * 130 - w[i + 2] * 11) * h; w[i] = clamp(w[i] + w[i + 2] * h, -.9, .9) }; f(0, clamp(v.z * .10 - v.y * .10, -.15, .7)); f(1, clamp(v.x * -.12, -.6, .6)); for (const t of this.tails) t.rotation.set(w[0], 0, w[1]) }
+    if (dt > 0) this.extras(dt) }
+  /* things you win that move: a propeller, drops of sweat, shoes that light up when a foot lands, and a cape */
+  extras(dt) {
+    const b = this.b, v = Math.hypot(this.vel.x, this.vel.z); this.clock = (this.clock || 0) + dt; if (this.whirl) this.whirl.rotation.y += dt * (2 + v * 7);
+    if (this.drops) for (const d of this.drops) { const t = (this.clock * .55 + d.userData.ph) % 1, k = t < .25 ? t * 4 : t > .85 ? (1 - t) / .15 : 1; d.position.set(...d.userData.path(ease(.2, 1, t))); d.scale.set(.0078 * k, .0115 * k, .0078 * k) }
+    if (this.u.uKick.value === 2) { const s = this.u.uStep.value; ['Left', 'Right'].forEach((n, i) => { const y = b[n + 'Foot'].getWorldPosition(V()).y - this.pos.y, k = i ? 'y' : 'x', down = this.stand ? (this.clock * .8 + i * .5) % 1 < .5 : y < .125 * this.k; this.was2 = this.was2 || [true, true]; if (down && !this.was2[i]) s[k] = 1; this.was2[i] = down || (!this.stand && y < .15 * this.k && this.was2[i]); s[k] *= Math.exp(-dt * 4.5) }) }
+    if (this.cape) { /* it hangs straight down whatever the back is doing, trails behind when you run, and never swings into the legs */
+      const w = this.flow, h = Math.min(dt, .03), f = V(0, 0, 1).applyAxisAngle(UP, this.root.rotation.y), d = V(0, -1, 0).addScaledVector(f, -.10).addScaledVector(this.vel, -.115); b.Spine2.getWorldQuaternion(qa); d.applyQuaternion(qa.invert()); const go = (i, to) => { w[i + 2] += ((to - w[i]) * 70 - w[i + 2] * 11) * h; w[i] += w[i + 2] * h };
+      go(0, clamp(Math.atan2(-d.z, -d.y), .06, 1.15)); go(1, clamp(Math.atan2(d.x, -d.y), -.45, .45)); w[0] = clamp(w[0], .03, 1.2); this.cape.hang.rotation.set(w[0], 0, w[1]) }
   }
   /* Footwork. While standing or hitting, each foot stays planted on the court until the body needs it somewhere else, then it takes a real step.
      Running blends back to the motion-captured legs. fx, fz are in the player's own space: x to the right, -z toward the net */

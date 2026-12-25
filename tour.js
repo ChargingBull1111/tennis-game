@@ -38,7 +38,10 @@ export function record(t, won, g) {
   t.res.push(Array.from({ length: p.length / 2 }, (_, m) => m === i >> 1 ? { w: won === left ? 0 : 1, g: left ? [...g] : [g[1], g[0]] } : sim()));
   if (!won) while (!over(t)) t.res.push(Array.from({ length: 4 >> t.res.length }, sim)); return t
 }
-const cleanCur = c => { if (!c || typeof c !== 'object' || !Array.isArray(c.pts) || !Array.isArray(c.games)) return null; const tb = c.tb === true, ok = [0, 1].every(i => int(c.pts[i], 0, tb ? 6 : 3) && int(c.games[i], 0, 3)) && tb === (c.games[0] === 3 && c.games[1] === 3) && int(c.srv, 0, 1) && int(c.fault, 0, 1); return ok ? { pts: [c.pts[0], c.pts[1]], games: [c.games[0], c.games[1]], srv: c.srv, fault: c.fault, tb, tbFirst: c.tbFirst === 1 ? 1 : 0 } : null };
+/* what a match counts for its summary and its prizes. Saved with an unfinished match, so a refresh forgets nothing. Whole numbers only */
+const STATS = ['win', 'ace', 'fast', 'long', 'drop', 'lob', 'net', 'dbl', 'down', 'up', 'love', 'front', 'miss', 'serve', 'hot', 'outs', 'drops', 'other', 'soft'];
+export const stats = (from = {}) => Object.fromEntries(STATS.map(k => [k, int(from?.[k], 0, 9999) ? from[k] : 0]));
+const cleanCur = c => { if (!c || typeof c !== 'object' || !Array.isArray(c.pts) || !Array.isArray(c.games)) return null; const tb = c.tb === true, ok = [0, 1].every(i => int(c.pts[i], 0, tb ? 6 : 3) && int(c.games[i], 0, 3)) && tb === (c.games[0] === 3 && c.games[1] === 3) && int(c.srv, 0, 1) && int(c.fault, 0, 1); return ok ? { pts: [c.pts[0], c.pts[1]], games: [c.games[0], c.games[1]], srv: c.srv, fault: c.fault, tb, tbFirst: c.tbFirst === 1 ? 1 : 0, st: stats(c.st) } : null };
 /* anything that does not add up is thrown away rather than repaired */
 function clean(t) {
   try {
