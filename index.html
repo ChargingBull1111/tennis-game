@@ -69,7 +69,7 @@ input[type=range]::-moz-range-thumb{width:25px;height:25px;border-radius:50%;bac
 </section>
 <style>
 .panel{background:#fff;display:flex;flex-direction:column;overflow-y:auto}
-.modes{display:grid;grid-template-columns:1fr 1fr 1fr;flex:none;gap:4px;padding:5px;margin:24px var(--pad) 0;background:var(--soft);border-radius:12px}
+.modes{display:grid;grid-template-columns:repeat(4,auto);flex:none;gap:4px;padding:5px;margin:24px var(--pad) 0;background:var(--soft);border-radius:12px}
 .modes button{border-radius:8px;min-height:46px;background:none;font-weight:600;font-size:16px;padding:0 6px}
 .modes button:hover{background:#d6e2f4}.modes button[aria-pressed=true]{background:var(--ball)}
 .modes button:focus-visible,.parts button:focus-visible{outline-offset:-3px;box-shadow:none;outline-color:var(--ink)}
@@ -113,6 +113,14 @@ kbd{font:700 .86em/1 Barlow,system-ui,sans-serif;background:#fff;color:var(--ink
 @media(max-width:860px){.app.dressing .stage{position:sticky;top:0;z-index:3;height:44svh;min-height:240px}}
 .wrap3{grid-auto-flow:row;grid-template-columns:repeat(3,1fr)}.swrow .seg button{background:var(--soft)}.swrow .seg button[aria-pressed=true]{background:var(--ink)}
 #toast{position:fixed;left:50%;top:20px;transform:translateX(-50%);z-index:40;background:var(--ink);color:var(--ball);font-weight:600;border-radius:8px;padding:12px 20px;box-shadow:0 6px 24px rgba(5,20,50,.4);animation:pm 2.6s forwards}
+/* something was just unlocked: its picture at the top of the screen for a moment. It never takes a click or a key */
+#pop{position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:45;pointer-events:none;display:flex;align-items:center;gap:12px;width:max-content;max-width:min(330px,calc(100vw - 20px));background:#fff;color:var(--ink);border-radius:12px;padding:8px 18px 8px 8px;box-shadow:0 8px 28px rgba(5,20,50,.45);animation:pop var(--t) both}#pop i{flex:none;display:grid;place-items:center;width:62px;height:62px;border-radius:8px;background:var(--soft) center/cover}#pop.few{gap:6px}#pop.few i{width:46px;height:54px}#pop.few i svg{max-width:42px;height:auto;max-height:46px}#pop.few p{margin-left:8px}#pop p{line-height:1.2;font-size:15.5px;font-weight:500}#pop b{display:block;font:800 23px/1.05 "Barlow Semi Condensed","Arial Narrow",sans-serif}
+@keyframes pop{0%{opacity:0;transform:translate(-50%,-90px)}9%{opacity:1;transform:translate(-50%,6px)}13%,90%{opacity:1;transform:translate(-50%,0)}100%{opacity:0;transform:translate(-50%,-90px)}}
+@media(min-width:861px){body:has(#play:not([hidden]) #pmenu:not([hidden])) #pop{left:calc((100% - var(--side))/2)}}
+/* the Stats page */
+.tilesb{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:10px}.tilesb li{background:var(--soft);border-radius:12px;padding:14px 16px 12px;display:grid;align-content:start}.tilesb b{font:800 46px/1 "Barlow Semi Condensed","Arial Narrow",sans-serif;font-variant-numeric:tabular-nums}.tilesb b i{font-style:normal;font-size:26px;color:var(--mute)}.tilesb span{font-weight:600;line-height:1.25;margin-top:4px}.tilesb small{font-size:14px;color:var(--mute)}
+.stats .fold summary{font-weight:600;cursor:pointer}.stats table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}.stats th,.stats td{padding:7px 0;text-align:right;font-weight:600}.stats td{padding-left:8px}.stats tbody th{text-align:left;font-weight:500}.stats thead td{width:42%}.stats thead th{color:var(--mute);font-size:14px;padding-left:8px}.stats tbody tr{border-top:1px solid #d3deef}.stats table small,.stats dd small{font-size:12px;font-weight:500;color:var(--mute)}.stats dl{margin:0}.stats dl div{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid #d3deef;font-size:15px}.stats dd{margin:0;font-weight:600;text-align:right}
+@media(max-width:860px){.app.stats .stage{position:relative;height:250px;min-height:0}.app.stats #zooms{display:none}}@media(max-width:400px){.modes button{font-size:14px!important;padding:0 3px!important}}
 .gun{background:var(--ink);color:var(--ball);border-radius:10px;padding:16px 18px;display:flex;justify-content:space-between;align-items:end;gap:12px}
 .gun .num{font-size:92px;font-weight:800;line-height:.8;font-variant-numeric:tabular-nums}
 .gun dl{margin:0;display:grid;grid-template-columns:auto auto;gap:2px 12px;color:#fff;font-size:15px}
@@ -129,7 +137,7 @@ kbd{font:700 .86em/1 Barlow,system-ui,sans-serif;background:#fff;color:var(--ink
 @media(max-width:420px){#tags button{font-size:13px;padding:2px 7px;min-height:28px}}
 </style>
 <aside class="panel">
-  <div class="modes"><button id="mP">Play</button><button id="mH" aria-pressed="false">Customize</button><button id="mA" aria-pressed="true">Take it apart</button></div>
+  <div class="modes"><button id="mP">Play</button><button id="mH" aria-pressed="false">Customize</button><button id="mS" aria-pressed="false">Stats</button><button id="mA" aria-pressed="true">Take it apart</button></div>
   <div class="parts" id="parts"></div>
   <div class="body" id="body" aria-live="off"></div>
   <div id="undo" hidden><span id="undot" role="status"></span><button id="undob">Undo</button></div>
@@ -209,7 +217,7 @@ kbd{font:700 .86em/1 Barlow,system-ui,sans-serif;background:#fff;color:var(--ink
   <p id="pcount" hidden></p>
   <div id="ppaused" role="dialog" aria-modal="true" aria-labelledby="ppausedh" hidden><div><h2 id="ppausedh">Paused</h2><p id="ppausedt"></p><button id="pkeep">Keep playing</button><button id="pagain">Restart</button><button id="ptomenu">Go to the menu</button></div></div>
   <div id="pmenu" hidden>
-    <div class="modes" id="pnav" role="group" aria-label="Sections"><button data-to="play" aria-pressed="true">Play</button><button data-to="custom">Customize</button><button data-to="apart">Take it apart</button></div>
+    <div class="modes" id="pnav" role="group" aria-label="Sections"><button data-to="play" aria-pressed="true">Play</button><button data-to="custom">Customize</button><button data-to="stats">Stats</button><button data-to="apart">Take it apart</button></div>
     <h2>Play</h2>
     <div id="presult" hidden><p id="pover" tabindex="-1" hidden></p><dl id="pstats"></dl></div>
     <div id="pwon" hidden><i id="pwoni"></i><div><p id="pwont"></p><p id="pwonw"></p></div><div class="seg"><button id="pwear">Use it</button><button id="plater">Later</button></div></div>
@@ -234,6 +242,7 @@ kbd{font:700 .86em/1 Barlow,system-ui,sans-serif;background:#fff;color:var(--ink
 </section>
 <script src="gear.js"></script>
 <script src="wins.js"></script>
+<script src="stats.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
 <script>
 {
@@ -581,20 +590,22 @@ function playerOn(){const LOOKS=[['lglass','glasses'],['lcape','cape'],['lkick',
 
  if($('lskin'))bind('lskin',v=>{S.look.skin=+v;save()});if($('lhatC'))on('lhatC',v=>{S.look.hatColor=v;save()});
  $('lreset').onclick=()=>big('look',{...GEAR.LOOK},'Player reset','#lreset')}
+/* the numbers come from stats.js. Names of places and opponents live with the game, so they arrive a moment later */
+let names=null;function stats(){const show=()=>{const open=[...$('body').querySelectorAll('details[open][data-k]')].map(d=>d.dataset.k);$('body').innerHTML=STATS.html({...names,open})};show();if(!names)Promise.all([import('./tour.js'),import('./court.js')]).then(([t,p])=>{const n=o=>Object.fromEntries(Object.entries(o).map(([k,v])=>[k,v.n]));names={foes:n(t.BOTS),places:n(p.PLACES)};if(S.mode==='stats')show()}).catch(e=>console.warn(e))}
 /* swap the racket on the stage for the player while the player is being dressed */
-async function stage(){const want=S.mode==='custom'&&S.side==='player'&&$('play').hidden,n=++dressing;$('ttl').textContent=S.mode!=='custom'?'Tennis racket, taken apart':S.side==='player'?'Your player':'Your racket';$('gl').style.visibility=want?'hidden':'';
+async function stage(){const want=(S.mode==='stats'||S.mode==='custom'&&S.side==='player')&&$('play').hidden,n=++dressing;$('ttl').textContent=S.mode==='apart'?'Tennis racket, taken apart':S.mode==='stats'?'Your player':S.side==='player'?'Your player':'Your racket';$('gl').style.visibility=want?'hidden':'';
  if(!want){if(dress){dress.stop();dress=null}$('wear').hidden=true;return}if(dress)return;
  try{const m=await import('./dresser.js');if(n!==dressing)return;const old=$('wear'),cv=old.cloneNode();old.replaceWith(cv);cv.hidden=false;dress=m.start(cv,GEAR.outfit(S.look),GEAR.racket(S.gear));if(window.__noloop)window.__dress=dress}catch(e){console.error(e)}}
-function draw(){document.querySelectorAll('#parts button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===S.sel));const h=S.mode==='custom';$('mA').setAttribute('aria-pressed',!h);$('mH').setAttribute('aria-pressed',h);$('parts').hidden=h;document.querySelector('.app').classList.toggle('dressing',h);$('dock').hidden=h||S.bal;$('reset').hidden=h;/* Customize has its own Fit button */stage();
- if(h){custom();return}
+function draw(){document.querySelectorAll('#parts button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===S.sel));const h=S.mode!=='apart';for(const[b,m]of[['mA','apart'],['mH','custom'],['mS','stats']])$(b).setAttribute('aria-pressed',S.mode===m);document.querySelector('.app').classList.toggle('stats',S.mode==='stats');$('parts').hidden=h;document.querySelector('.app').classList.toggle('dressing',h);$('dock').hidden=h||S.bal;$('reset').hidden=h;/* Customize has its own Fit button */stage();
+ if(h){S.mode==='stats'?stats():custom();return}
  if(!S.sel){$('body').innerHTML=intro;return}
  const p=P[S.sel],L=['None','A little','Some','A lot'];
  $('body').innerHTML=`<h2>${p.n}</h2><p>${p.t}</p><div class="lab">${LAB[p.k].h}</div><div class="fx" role="group" aria-label="How much it matters">${['Power','Spin','Control'].map((n,i)=>`<div class="${p.fx[i]===3?'max':''}"><span>${n}</span><span style="display:grid;grid-template-columns:1fr 60px;gap:10px;align-items:center"><i><b style="width:${p.fx[i]/3*100}%"></b></i><span>${L[p.fx[i]]}</span></span></div>`).join('')}</div>`;LAB[p.k].on()}
 pick=k=>{c('stop');S.bal=false;S.sel=k;if(k&&S.ex<.35){S.ex=.7;$('ex').value=70;$('exv').textContent='70%'}if(k==='damp'&&!S.damp){S.damp=true;if(S.gear.damp==='none')c('dampOn')}c('free');c('look');draw();$('dock').hidden=S.bal};
 const mode=m=>{if(S.mode===m)return;forget();c('stop');S.mode=m;S.sel=null;S.bal=false;S.near=false;if(m==='custom'){S.damp=S.gear.damp!=='none'}c('free');c('look');draw()};
-$('mA').onclick=()=>mode('apart');$('mH').onclick=()=>mode('custom');
+$('mA').onclick=()=>mode('apart');$('mH').onclick=()=>mode('custom');$('mS').onclick=()=>mode('stats');
 $('mP').onclick=async()=>{const p=$('play');if(!p.hidden)return;p.hidden=false;$('pload').hidden=false;$('pload').textContent='Rolling out the court…';$('pmenu').hidden=$('phud').hidden=$('ppause').hidden=$('pesc').hidden=true;stage();const old=$('pgl'),nw=old.cloneNode();old.replaceWith(nw);
- try{const m=await import('./play.js');await new Promise(r=>setTimeout(r,60));const g=await m.start({sound:S.sound,onExit:to=>{if(to==='wins'){S.side='wins';to='custom'}if(to==='custom'||to==='apart')S.mode===to?draw():mode(to);else stage();$(to==='custom'?'mH':to==='apart'?'mA':'mP').focus()}});if(window.__noloop)window.__g=g;$('pload').hidden=true;$('ppause').hidden=false;$('pgo').focus({preventScroll:true})}catch(e){console.error(e);$('pload').innerHTML='The court could not load on this device. <br><button id="pback" class="go" style="padding:0 20px;margin-top:14px">Back to the racket</button>';$('pback').onclick=()=>{p.hidden=true;stage()}}};
+ try{const m=await import('./play.js');await new Promise(r=>setTimeout(r,60));const g=await m.start({sound:S.sound,onExit:to=>{if(to==='wins'){S.side='wins';to='custom'}if(to==='custom'||to==='apart'||to==='stats')S.mode===to?draw():mode(to);else stage();$({custom:'mH',apart:'mA',stats:'mS'}[to]||'mP').focus()}});if(window.__noloop)window.__g=g;$('pload').hidden=true;$('ppause').hidden=false;$('pgo').focus({preventScroll:true})}catch(e){console.error(e);$('pload').innerHTML='The court could not load on this device. <br><button id="pback" class="go" style="padding:0 20px;margin-top:14px">Back to the racket</button>';$('pback').onclick=()=>{p.hidden=true;stage()}}};
 $('ex').oninput=e=>{S.ex=e.target.value/100;$('exv').textContent=e.target.value+'%';if(S.sel){S.sel=null;c('stop');c('ghost');draw()}c('aim')};
 $('reset').onclick=()=>{if(dress)dress.fit();else{S.near=false;c('free');c('look')}};
 $('zooms').onclick=e=>{const k=e.target.closest('button')?.dataset.k;if(!k)return;if(k==='fit')$('reset').click();else{const f=k==='in'?.72:1/.72;dress?dress.zoom(f):c('zoom',f)}};
@@ -606,7 +617,13 @@ h?.ready?h.ready(back):back(h?.data);
 /* a prize put on from the game, or admin turned on or off, changes what is saved */
 for(const n of['wear','admin'])addEventListener(n,()=>{S.gear=GEAR.load();S.look=GEAR.loadLook();forget();c('applyGear');if(S.mode==='custom'&&$('play').hidden){dress?.wear(GEAR.outfit(S.look));custom()}});
 /* the game is the front page. #racket and #customize open the other two */
-const at=location.hash;if(at==='#customize')mode('custom');else if(at!=='#racket')$('mP').click()}
+const at=location.hash;if(at==='#customize')mode('custom');else if(at==='#stats')mode('stats');else if(at!=='#racket')$('mP').click()}
+
+/* ---------- unlocked ----------
+   A picture of whatever was just won, at the top of the screen. Things won together share one card, and cards wait their turn */
+{const line=[];let busy=false;const next=()=>{const l=line.shift();document.getElementById('pop')?.remove();busy=!!l;if(!l)return;const p=document.createElement('div'),one=l.length===1,ms=one?3200:4600;p.id='pop';p.setAttribute('role','status');p.className=one?'':'few';p.style.setProperty('--t',ms+'ms');
+ for(const o of l.slice(0,one?1:3)){const i=document.createElement('i');if(o.img)i.style.backgroundImage=`url(${o.img})`;else i.innerHTML=o.art;p.append(i)}const t=document.createElement('p'),b=document.createElement('b');b.textContent=one?'Unlocked!':`${l.length} unlocked!`;t.append(b,one?l[0].n:l.length<4?l.map(o=>o.n).join(', '):`${l.slice(0,2).map(o=>o.n).join(', ')} and ${l.length-2} more`);p.append(t);document.body.append(p);setTimeout(next,ms)};
+addEventListener('unlocked',e=>{if(!e.detail.length)return;line.push(e.detail);if(!busy)next()})}
 
 /* ---------- admin ----------
    Press Control on its own, then type z q v m within a few seconds. It opens every location, and the same again puts things back.

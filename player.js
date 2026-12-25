@@ -2,7 +2,7 @@
 import * as T from 'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.min.js';
 import B from './body.js';
 import { racketMesh } from './court.js';
-import { figure, frame, materials, LEAN, REST, bubble, BUB } from './figure.js';
+import { figure, frame, materials, LEAN, REST, bubble, BUB, backOf } from './figure.js';
 const raw = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer;
 const clips = {}; for (const k in B.clips) { const c = B.clips[k]; clips[k] = { d: c.d, f: c.f, t: Object.fromEntries(Object.entries(c.t).map(([n, v]) => [n, new Int16Array(raw(v))])) } }
 const ID = Object.fromEntries(B.names.map((n, i) => [n, i]));
@@ -52,7 +52,7 @@ export class Player {
   /* change body, hair, hat or clothes */
   wear(look) { const Q = frame(look); this.k = Q.k; this.b.Hips.parent.scale.setScalar(.01 * Q.k); for (const [n, d] of [['Left', 1], ['Right', -1]]) { /* half at the collarbone, half at the arm, so the shirt widens evenly */ this.b[n + 'Shoulder'].position.x = B.bp[ID[n + 'Shoulder']][0] + d * Q.out * 50; this.b[n + 'Arm'].position.x = this.b[n + 'ArmTop'].position.x = B.bp[ID[n + 'Arm']][0] + d * Q.out * 50 } for (const n of ['Left', 'Right']) this.b[n + 'HandThumb1'].scale.setScalar(THUMB); this.b.Head.position.y = B.bp[ID.Head][1] + Q.neck * 100;
     const f = figure(this.look_ = { ...LOOK, ...look, far: this.s < 0 }, this.u); for (const k of ['skin', 'cloth']) { this.parts[k].geometry.dispose(); this.parts[k].geometry = f[k] } if (this.head) { this.b.Head.remove(this.head); this.head.traverse(o => { o.geometry?.dispose(); o.material?.dispose() }) } this.b.Head.add(this.head = f.head); this.tails = f.tails; this.whirl = f.spin; this.drops = f.drops;
-    if (this.cape) { this.cape.g.removeFromParent(); this.cape.g.traverse(o => { o.geometry?.dispose(); o.material?.dispose() }) } this.cape = f.cape; if (this.cape) { this.b.Spine2.add(this.cape.g); this.flow = [.1, 0, 0, 0] } if (this.bubble) this.helmet(this.sealed) }
+    if (this.cape) { this.cape.g.removeFromParent(); this.cape.g.traverse(o => { o.geometry?.dispose(); o.material?.dispose() }); this.cape.sk.dispose(); this.cape.dark.dispose() } this.cape = f.cape; if (this.cape) { this.b.Spine2.add(this.cape.g); this.cape.back = backOf(f.cloth) } if (this.bubble) this.helmet(this.sealed) }
   setRacket(look, scene) { const r = racketMesh(look); r.position.copy(this.racket.position); r.quaternion.copy(this.racket.quaternion); this.racket.parent.add(r); this.racket.parent.remove(this.racket); this.racket.traverse(o => { o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose() }); this.racket = r }
   /* a glass bubble for places with no air */
   helmet(on) { this.sealed = on; if (on && !this.bubble) { this.bubble = new T.Group(); const g = bubble(); g.position.set(...BUB.map((v, i) => v - REST.Head[i])); this.bubble.add(g); this.bubble.scale.setScalar(100); this.b.Head.add(this.bubble) } if (this.bubble) this.bubble.visible = !!on && this.look_.hat !== 'space' /* one is enough */ }
@@ -129,9 +129,27 @@ export class Player {
     const b = this.b, v = Math.hypot(this.vel.x, this.vel.z); this.clock = (this.clock || 0) + dt; if (this.whirl) this.whirl.rotation.y += dt * (2 + v * 7);
     if (this.drops) for (const d of this.drops) { const t = (this.clock * .55 + d.userData.ph) % 1, k = t < .25 ? t * 4 : t > .85 ? (1 - t) / .15 : 1; d.position.set(...d.userData.path(ease(.2, 1, t))); d.scale.set(.0078 * k, .0115 * k, .0078 * k) }
     if (this.u.uKick.value === 2) { const s = this.u.uStep.value; ['Left', 'Right'].forEach((n, i) => { const y = b[n + 'Foot'].getWorldPosition(V()).y - this.pos.y, k = i ? 'y' : 'x', down = this.stand ? (this.clock * .8 + i * .5) % 1 < .5 : y < .125 * this.k; this.was2 = this.was2 || [true, true]; if (down && !this.was2[i]) s[k] = 1; this.was2[i] = down || (!this.stand && y < .15 * this.k && this.was2[i]); s[k] *= Math.exp(-dt * 4.5) }) }
-    if (this.cape) { /* it hangs straight down whatever the back is doing, trails behind when you run, and never swings into the legs */
-      const w = this.flow, h = Math.min(dt, .03), f = V(0, 0, 1).applyAxisAngle(UP, this.root.rotation.y), d = V(0, -1, 0).addScaledVector(f, -.10).addScaledVector(this.vel, -.115); b.Spine2.getWorldQuaternion(qa); d.applyQuaternion(qa.invert()); const go = (i, to) => { w[i + 2] += ((to - w[i]) * 70 - w[i + 2] * 11) * h; w[i] += w[i + 2] * h };
-      go(0, clamp(Math.atan2(-d.z, -d.y), .06, 1.15)); go(1, clamp(Math.atan2(d.x, -d.y), -.45, .45)); w[0] = clamp(w[0], .03, 1.2); this.cape.hang.rotation.set(w[0], 0, w[1]) }
+    if (this.cape) this.drape(dt)
+  }
+  /* The cape is a chain of links sewn to the shoulders. Each link eases toward hanging straight down, trailing behind when you move, and follows the link above it a little late.
+     Then the chain is laid over the back and legs, so it can never pass through them or build up a wild swing */
+  drape(dt) {
+    const LIFT = .026, c = this.cape, b = this.b, N = c.links.length, seg = c.fall / (N - 1) * this.k; this.root.updateMatrixWorld(true); const top = c.hang.localToWorld(V()), axis = (n, v) => v.applyQuaternion(b[n].getWorldQuaternion(qa)), sides = [axis('Spine2', V(1, 0, 0))];
+    const S = c.back.map(o => ({ p: b[o.n].localToWorld(o.at.clone()), n: axis(o.n, V(0, 0, -1)), x: axis(o.n, V(1, 0, 0)) })), behind = axis('Hips', V(0, 0, -1)).setY(0).normalize(), legs = ['Left', 'Right'].map(n => [b[n + 'UpLeg'].getWorldPosition(V()), b[n + 'Leg'].getWorldPosition(V())]), pad = (c.back[c.back.length - 1].d + .016) * this.k, sp = V(), sn = V(), d = V();
+    if (!c.top) { c.top = top.clone(); c.go = V(); c.d = c.links.map(() => V(0, -1, 0)); c.w = c.links.map(() => V()) } /* moving more than this in one frame is being put somewhere else */ const v = top.clone().sub(c.top).divideScalar(dt); if (v.length() > 14) v.copy(c.go); c.top.copy(top); c.go.lerp(v, 1 - Math.exp(-12 * dt)); const T0 = V(0, -1, 0).addScaledVector(c.go.clone().setY(0).clampLength(0, 7), -.085).normalize();
+    const n = Math.ceil(dt * 90), h = dt / n; for (let s = 0; s < n; s++) for (let i = 1; i < N; i++) { d.copy(T0); if (i > 1) d.lerp(c.d[i - 1], .7); c.w[i].addScaledVector(d.sub(c.d[i]), 170 * h).multiplyScalar(Math.exp(-17 * h)); c.d[i].addScaledVector(c.w[i], h).normalize() }
+    /* an arm swung behind the back lifts the cloth instead of coming through it. c.up is how far, for each link */
+    const arms = ['Left', 'Right'].flatMap(n => { const e = b[n + 'ForeArm'].getWorldPosition(V()), w = b[n + 'Hand'].getWorldPosition(V()); return [e, e.clone().lerp(w, .5), w] }), lift = i => { let m = 0; const y = top.y - seg * i; for (const a of arms) { let j = 0; while (j < S.length - 2 && a.y < S[j + 1].p.y) j++; d.subVectors(a, S[j].p); const out = d.dot(S[j].n) + .05, side = 1 - ease(.16, .34, Math.abs(d.dot(S[j].x))), near = 1 - ease(.10, .34, Math.abs(a.y - y)); m = Math.max(m, clamp(out, 0, .30) * side * near) } return m };
+    c.up = c.up || c.links.map(() => 0); for (let i = 1; i < N; i++) c.up[i] = damp(c.up[i], lift(i), 30, dt);
+    const P = [top]; for (let i = 1; i < N; i++) { const q = P[i - 1], p = q.clone().addScaledVector(c.d[i], seg); P.push(p); for (let r = 0; r < 3; r++) {
+      /* outside the clothes at this height */
+      let j = 0; while (j < S.length - 2 && p.y < S[j + 1].p.y) j++; const A = S[j], Z = S[j + 1], u = clamp((A.p.y - p.y) / Math.max(.01, A.p.y - Z.p.y), 0, 1); sp.lerpVectors(A.p, Z.p, u); sn.copy(A.n).lerp(Z.n, u).normalize(); sides[i] = A.x.clone().lerp(Z.x, u).normalize(); const gap = d.subVectors(p, sp).dot(sn); if (gap < LIFT + c.up[i]) p.addScaledVector(sn, LIFT + c.up[i] - gap);
+      /* never far to one side */
+      const across = d.subVectors(p, sp).dot(sides[i]), most = .02 + .15 * i / (N - 1); if (Math.abs(across) > most) p.addScaledVector(sides[i], Math.sign(across) * most - across);
+      for (const [H, K] of legs) { const t = (H.y - p.y) / Math.max(.05, H.y - K.y); if (t < 0) continue; sp.lerpVectors(H, K, Math.min(1, t)); const g = d.subVectors(p, sp).dot(behind), need = pad * ease(-.1, .25, t); if (g < need) p.addScaledVector(behind, need - g) }
+      p.sub(q).setLength(seg).add(q) } }
+    c.hang.getWorldQuaternion(qc).invert(); const X = V(), Y = V(), Z = V();
+    c.links.forEach((o, i) => { c.hang.worldToLocal(o.position.copy(P[i])); if (!i) { o.quaternion.identity(); return } Y.subVectors(P[i - 1], P[Math.min(N - 1, i + 1)]).normalize(); X.copy(sides[i]).addScaledVector(Y, -sides[i].dot(Y)).normalize(); Z.crossVectors(X, Y); o.quaternion.setFromRotationMatrix(m4.makeBasis(X, Y, Z)).premultiply(qc) })
   }
   /* Footwork. While standing or hitting, each foot stays planted on the court until the body needs it somewhere else, then it takes a real step.
      Running blends back to the motion-captured legs. fx, fz are in the player's own space: x to the right, -z toward the net */
