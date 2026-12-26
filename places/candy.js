@@ -1,6 +1,6 @@
 // A court in a land made of sweets.
 import * as T from 'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.min.js';
-import { box, cyl, bar, cone, ball, limb, plate, merge, paint, M4, canvas } from '../court.js?v=b0c9f037f1';
+import { box, cyl, bar, cone, ball, limb, plate, merge, paint, M4, canvas } from '../court.js?v=33087f72ac';
 export default K => {
   const { rnd, std, put, add } = K, TAU = Math.PI * 2, dir = new T.Vector3(-.58, .70, .32).normalize(), HUE = ['#ff5a7a', '#ff9a3c', '#ffd83c', '#5fd07a', '#4fb4f0', '#a878f0'];
   K.sky({ top: [.30, .46, .88], low: [.98, .74, .86], haze: [1, .88, .76], under: [.86, .56, .66], clouds: 1, dir, color: '#fff0de', power: 3.7, env: 1.0, bounce: [.46, .30, .36], ring: [.42, .30, .38], fog: ['#f3cadb', 90, 360] });

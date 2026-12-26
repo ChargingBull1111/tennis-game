@@ -1,6 +1,6 @@
 // A city block closed off for the day, with a court painted on the asphalt.
 import * as T from 'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.min.js';
-import { box, cyl, bar, merge, paint, M4, canvas } from '../court.js?v=b0c9f037f1';
+import { box, cyl, bar, merge, paint, M4, canvas } from '../court.js?v=33087f72ac';
 export default K => {
   const { rnd, std, put, add } = K, dir = new T.Vector3(-.34, .90, .28).normalize();
   K.sky({ top: [.14, .34, .70], low: [.72, .80, .88], haze: [1, .86, .66], clouds: .6, dir, color: '#ffe6c4', power: 4.2, bounce: [.2, .19, .18], ring: [.2, .13, .10], fog: ['#c9ccd0', 60, 240], under: [.2, .19, .18] });

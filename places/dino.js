@@ -1,6 +1,6 @@
 // A court in a jungle valley full of dinosaurs.
 import * as T from 'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.min.js';
-import { box, cyl, bar, cone, ball, limb, merge, paint, M4 } from '../court.js?v=b0c9f037f1';
+import { box, cyl, bar, cone, ball, limb, merge, paint, M4 } from '../court.js?v=33087f72ac';
 export default K => {
   const { rnd, std, put, add } = K, TAU = Math.PI * 2, dir = new T.Vector3(-.58, .68, .32).normalize();
   K.sky({ top: [.10, .34, .55], low: [.72, .82, .72], haze: [1, .86, .56], under: [.12, .20, .08], clouds: .8, dir, color: '#ffe9bd', power: 4.2, env: .95, bounce: [.16, .22, .10], ring: [.07, .14, .05], fog: ['#b9cfae', 50, 260] });

@@ -1,6 +1,6 @@
 // A court on a floating island, high above the clouds.
 import * as T from 'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.min.js';
-import { box, cyl, bar, cone, ball, limb, merge, paint, M4, canvas, NOISE } from '../court.js?v=b0c9f037f1';
+import { box, cyl, bar, cone, ball, limb, merge, paint, M4, canvas, NOISE } from '../court.js?v=33087f72ac';
 export default K => {
   const { rnd, std, put, add } = K, TAU = Math.PI * 2, dir = new T.Vector3(-.58, .66, .30).normalize(); K.open = true; K.drop = 42;
   K.sky({ top: [.10, .30, .74], low: [.72, .80, .96], haze: [1.0, .80, .72], under: [.78, .80, .94], clouds: .8, dir, color: '#fff0d6', power: 4.2, env: 1.05, bounce: [.22, .30, .20], ring: [.30, .34, .44], fog: ['#ccd6f2', 110, 420], frag: 'vec3 rd=normalize(vec3(.42,-.28,-.86));float ra=acos(clamp(dot(v,rd),-1.,1.));float rb=(ra-.62)/.075;if(rb>0.&&rb<1.&&y>0.){vec3 rc=clamp(vec3(abs(rb*6.-3.)-1.,2.-abs(rb*6.-2.),2.-abs(rb*6.-4.)),0.,1.);c=mix(c,rc.zyx*1.05,.34*sin(rb*3.14159)*smoothstep(0.,.10,y));}' });

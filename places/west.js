@@ -1,6 +1,6 @@
 // A court on Main Street in a wild west town, late in the afternoon.
 import * as T from 'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.min.js';
-import { box, cyl, bar, cone, ball, limb, plate, merge, paint, M4, canvas } from '../court.js?v=b0c9f037f1';
+import { box, cyl, bar, cone, ball, limb, plate, merge, paint, M4, canvas } from '../court.js?v=33087f72ac';
 export default K => {
   const { rnd, std, put, add } = K, TAU = Math.PI * 2, dir = new T.Vector3(-.66, .50, .30).normalize();
   K.sky({ top: [.10, .30, .62], low: [.98, .74, .48], haze: [1, .58, .26], under: [.42, .26, .14], clouds: .6, dir, color: '#ffd29a', power: 4.4, env: .95, bounce: [.34, .22, .12], ring: [.26, .16, .09], fog: ['#e6b98c', 80, 380] });

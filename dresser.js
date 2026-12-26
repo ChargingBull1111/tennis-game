@@ -1,6 +1,6 @@
 // The player you see while customizing: a small scene of its own, drawn over the racket stage. Drag to turn, scroll, pinch or use the buttons to zoom.
 import * as T from 'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.min.js';
-import { Player } from './player.js?v=b0c9f037f1';
+import { Player } from './player.js?v=33087f72ac';
 export function start(canvas, outfit, racket) {
   const R = new T.WebGLRenderer({ canvas, antialias: true, alpha: true }), scene = new T.Scene(), cam = new T.PerspectiveCamera(26, 1, .1, 50); R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap; R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = 1.05;
   scene.add(new T.HemisphereLight('#eaf3ff', '#6f8fc0', 1.9)); const sun = new T.DirectionalLight('#fff3e0', 3.0); sun.position.set(-3, 5, 5); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -1.6, right: 1.6, top: 2.4, bottom: -1, near: 1, far: 14 }); sun.shadow.bias = -.0003; sun.shadow.normalBias = .012; scene.add(sun);

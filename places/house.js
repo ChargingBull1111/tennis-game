@@ -1,6 +1,6 @@
 // A tiny court on a coffee table in a normal house. The cat is watching the ball.
 import * as T from 'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.min.js';
-import { box, cyl, bar, merge, M4, canvas, NOISE } from '../court.js?v=b0c9f037f1';
+import { box, cyl, bar, merge, M4, canvas, NOISE } from '../court.js?v=33087f72ac';
 export default K => {
   const { rnd, std, put, add } = K, dir = new T.Vector3(-.62, .66, .16).normalize(); K.open = true;
   K.sky({ top: [.62, .52, .40], low: [.66, .55, .42], haze: [.80, .62, .40], under: [.30, .18, .10], clouds: 0, dir, color: '#ffe2b0', power: 4.0, env: .95, bounce: [.26, .15, .08], ring: [.34, .26, .18], fog: ['#d9bd95', 160, 520] });

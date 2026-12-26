@@ -1,5 +1,5 @@
 // The tournament: seven bots, the bracket, simulated matches, and which locations are unlocked. No 3D in here.
-import { PLACES } from './court.js?v=b0c9f037f1';
+import { PLACES } from './court.js?v=33087f72ac';
 const { read, write } = window.GEAR, own = (o, k) => typeof k === 'string' && Object.hasOwn(o, k), int = (n, a, b) => Number.isInteger(n) && n >= a && n <= b;
 
 /* Styles change how a bot plays, not how hard it is to beat: every strength is paid for with a weakness. mod multiplies the numbers in LEVEL */

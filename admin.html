@@ -44,10 +44,10 @@ main{padding-block:32px 80px;display:grid;gap:52px}section{display:grid;gap:18px
 <form id="nform" hidden><p>Only do this if you are sure who is asking. It logs them out everywhere, and the game asks them to pick their own.</p><label>Temporary password, 4 or more characters<input id="npass" autocomplete="off" maxlength="64"></label><button>Set it</button></form><p id="nmsg" role="status"></p>
 <h2>What they have unlocked</h2><div id="nwon"></div><h2 id="nsh"></h2><div id="nstats"></div><h2 id="nph"></h2><p id="npsay" class="mute"></p><div id="ntables"></div></section>
 </main>
-<script src="gear.js?v=b0c9f037f1"></script>
-<script src="wins.js?v=b0c9f037f1"></script>
-<script src="stats.js?v=b0c9f037f1"></script>
-<script src="online.js?v=b0c9f037f1"></script>
+<script src="gear.js?v=33087f72ac"></script>
+<script src="wins.js?v=33087f72ac"></script>
+<script src="stats.js?v=33087f72ac"></script>
+<script src="online.js?v=33087f72ac"></script>
 <script>
 /* Everything here comes from strangers. It is only ever put on the page as plain text, with textContent, never as HTML.
    The page itself protects nothing: the server checks who is asking for every request. */
@@ -129,8 +129,8 @@ $('login').onsubmit=async e=>{e.preventDefault();const b=$('login').querySelecto
 $('out').onclick=()=>{const t=me?.access_token;turn++;keep(null);sum=accts=one=null;list=[];for(const k of['players','plays','wins','tables','list','plist','pwins','nwon','nstats','ntables'])$(k).replaceChildren();$('err').textContent=$('lerr').textContent='';show('login');if(t)auth('logout',{},t).catch(()=>{})};
 $('again').onclick=load;$('when').onclick=e=>{const v=e.target.closest('button')?.dataset.v;if(v){when=v;plays();points()}};$('which2').onclick=e=>{const v=e.target.closest('button')?.dataset.v;if(v!==undefined){only=v;points()}};$('kinds').onclick=e=>{const v=e.target.closest('button')?.dataset.v;if(v===undefined||v===kind)return;kind=v;for(const b of $('kinds').children)b.setAttribute('aria-pressed',b.dataset.v===kind);load()};
 /* the names of the locations, read out of court.js without running it */
-fetch('court.js?v=b0c9f037f1').then(r=>r.text()).then(t=>{const l=/PLACES = \{(.*?)\} \};/.exec(t)?.[1]||'';names=Object.fromEntries([...l.matchAll(/(\w+): \{ n: '([^']+)'/g)].map(m=>[m[1],m[2]]));if(sum&&me){plays();reports()}}).catch(()=>{});
-fetch('tour.js?v=b0c9f037f1').then(r=>r.text()).then(t=>{foes=Object.fromEntries([...t.matchAll(/^  (\w+): \{ n: '([^']+)', s:/gm)].map(m=>[m[1],m[2]]))}).catch(()=>{});
+fetch('court.js?v=33087f72ac').then(r=>r.text()).then(t=>{const l=/PLACES = \{(.*?)\} \};/.exec(t)?.[1]||'';names=Object.fromEntries([...l.matchAll(/(\w+): \{ n: '([^']+)'/g)].map(m=>[m[1],m[2]]));if(sum&&me){plays();reports()}}).catch(()=>{});
+fetch('tour.js?v=33087f72ac').then(r=>r.text()).then(t=>{foes=Object.fromEntries([...t.matchAll(/^  (\w+): \{ n: '([^']+)', s:/gm)].map(m=>[m[1],m[2]]))}).catch(()=>{});
 $('which').textContent=window.__online?'This is the pretend server. Use the login that npm run pretend printed.':'Use the admin login you made under Authentication, Users. It is not your Supabase account.';
 if(!on)show('off');else if(me){load()}else show('login')})();
 </script>

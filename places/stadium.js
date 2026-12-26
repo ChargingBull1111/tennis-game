@@ -1,6 +1,6 @@
 // Center court at night: a full stadium under the lights.
 import * as T from 'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.min.js';
-import { box, cyl, bar, merge, paint, M4, canvas } from '../court.js?v=b0c9f037f1';
+import { box, cyl, bar, merge, paint, M4, canvas } from '../court.js?v=33087f72ac';
 export default K => {
   const { rnd, std, put, add } = K, TAU = Math.PI * 2, dir = new T.Vector3(-.38, .88, .28).normalize();
   K.sky({ top: [.004, .007, .022], low: [.020, .028, .065], haze: [.05, .06, .11], under: [.02, .02, .03], clouds: .02, dir, color: '#f4f8ff', power: 4.6, env: 1.25, bounce: [.10, .14, .22], ring: [.12, .13, .18], fog: ['#0c1228', 90, 260], frag: K.stars(.45) });

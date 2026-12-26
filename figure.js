@@ -2,7 +2,7 @@
 // Everything is built in the skeleton's rest pose: metres, arms straight out along x, face toward +z. player.js moves it.
 import * as T from 'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.min.js';
 import B from './body.js?v=dd6582104f';
-import { ss, smin, table, oval, egg, hills, solid } from './shape.js?v=b0c9f037f1';
+import { ss, smin, table, oval, egg, hills, solid } from './shape.js?v=33087f72ac';
 const { clamp } = T.MathUtils, mix = (a, b, t) => a + (b - a) * t, gau = (x, w) => Math.exp(-(x * x) / (w * w)), TAU = Math.PI * 2;
 /* A helper bone at the top of each arm. It points where the arm points but never twists, so turning the wrist cannot wring the shirt at the shoulder */
 B.same = {}; for (const S of ['Left', 'Right']) { const i = B.names.indexOf(S + 'Arm'); B.same[B.names.length] = i; B.names.push(S + 'ArmTop'); B.bp.push([...B.bp[i]]); B.par.push(B.par[i]) }
