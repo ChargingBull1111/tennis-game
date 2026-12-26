@@ -1,6 +1,6 @@
 // A rooftop court at night, high above the city.
 import * as T from 'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.min.js';
-import { box, cyl, bar, merge, M4, NOISE } from '../court.js';
+import { box, cyl, bar, merge, M4, NOISE } from '../court.js?v=4720b68bbd';
 export default K => {
   const { rnd, std, put, add } = K, dir = new T.Vector3(-.42, .84, .34).normalize(); K.open = true; K.drop = 140;
   K.sky({ top: [.006, .010, .04], low: [.11, .06, .16], haze: [.34, .14, .16], under: [.03, .025, .06], clouds: .10, dir, color: '#eaf1ff', power: 3.5, env: 1.7, bounce: [.09, .09, .13], ring: [.12, .08, .13], fog: ['#1b1330', 90, 420], frag: K.stars(.8, 190) + 'vec3 md=normalize(vec3(-.42,.36,-.83));float mo=smoothstep(.9988,.9991,dot(v,md));c=mix(c,vec3(.95,.92,.82)*(1.-.25*vn(v.xy*90.)),mo);c+=vec3(.5,.5,.6)*.10*pow(max(dot(v,md),0.),160.);' });

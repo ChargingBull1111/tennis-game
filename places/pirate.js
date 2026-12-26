@@ -1,6 +1,6 @@
 // A court on the deck of a pirate ship. The ship holds still and the whole sea and sky tilt around it, so the game stays fair.
 import * as T from 'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.min.js';
-import { box, cyl, bar, cone, ball, limb, slab, merge, paint, M4, canvas } from '../court.js';
+import { box, cyl, bar, cone, ball, limb, slab, merge, paint, M4, canvas } from '../court.js?v=4720b68bbd';
 export default K => {
   const { rnd, std, put, add } = K, TAU = Math.PI * 2, dir = new T.Vector3(-.58, .62, -.40).normalize(), SEA = -5.6, env = new T.Group(); K.open = true; K.drop = 5.6;
   const top = [.05, .24, .50], low = [.42, .66, .74], haze = [1, .70, .36];

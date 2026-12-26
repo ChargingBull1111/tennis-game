@@ -1,6 +1,6 @@
 // A court painted on the flight deck of an aircraft carrier, with jets taking off beside it.
 import * as T from 'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.min.js';
-import { box, cyl, bar, cone, ball, limb, slab, plate, merge, paint, M4, canvas } from '../court.js';
+import { box, cyl, bar, cone, ball, limb, slab, plate, merge, paint, M4, canvas } from '../court.js?v=4720b68bbd';
 export default K => {
   const { rnd, std, put, add } = K, TAU = Math.PI * 2, dir = new T.Vector3(-.60, .66, .28).normalize(), SEA = -17; K.open = true;
   const top = [.07, .24, .58], low = [.50, .70, .86], haze = [.92, .90, .82];

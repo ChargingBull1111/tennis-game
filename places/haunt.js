@@ -1,6 +1,6 @@
 // A court in the grounds of a haunted mansion, under a huge moon.
 import * as T from 'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.min.js';
-import { box, cyl, bar, cone, ball, limb, slab, plate, merge, paint, M4, canvas, NOISE } from '../court.js';
+import { box, cyl, bar, cone, ball, limb, slab, plate, merge, paint, M4, canvas, NOISE } from '../court.js?v=4720b68bbd';
 export default K => {
   const { rnd, std, put, add } = K, TAU = Math.PI * 2, dir = new T.Vector3(-.50, .80, -.30).normalize();
   K.sky({ top: [.008, .012, .040], low: [.055, .085, .115], haze: [.12, .20, .17], under: [.02, .03, .03], clouds: .12, dir, color: '#c9dcff', power: 3.1, env: 1.9, bounce: [.05, .08, .07], ring: [.05, .08, .09], fog: ['#16232c', 34, 190], frag: K.stars(.6) + 'vec3 md=normalize(vec3(-.30,.30,-.90));float mr=length(cross(v,md)),mo=step(0.,dot(v,md))*smoothstep(.118,.114,mr);vec3 mc=vec3(.92,.90,.74)*(.72+.42*fbm(v.xy*17.+3.));c=mix(c,mc,mo);c+=vec3(.42,.50,.46)*.55*exp(-max(0.,mr-.112)*9.)*(1.-mo)*step(0.,dot(v,md));float bk=smoothstep(.5,.72,fbm(vec2(v.x*4.+t*.02,v.y*13.)));c=mix(c,vec3(.03,.045,.06),bk*.75*smoothstep(.0,.1,y)*smoothstep(.62,.30,y));' });

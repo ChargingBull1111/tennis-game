@@ -1,6 +1,6 @@
 // An underground cavern lit by crystals and one shaft of daylight.
 import * as T from 'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.min.js';
-import { box, cyl, bar, merge, M4, NOISE } from '../court.js';
+import { box, cyl, bar, merge, M4, NOISE } from '../court.js?v=4720b68bbd';
 export default K => {
   const { rnd, std, put, add } = K, dir = new T.Vector3(-.20, .95, -.22).normalize(); K.open = true;
   K.sky({ top: [.02, .03, .06], low: [.05, .06, .11], haze: [.05, .10, .14], under: [.03, .03, .05], clouds: 0, dir, color: '#cfe4ff', power: 2.9, env: 2.1, bounce: [.07, .08, .13], ring: [.06, .10, .16], fog: ['#0b1220', 34, 150] });

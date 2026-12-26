@@ -1,6 +1,6 @@
 // A court cleared on the very top of a snowy mountain.
 import * as T from 'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.min.js';
-import { box, cyl, bar, cone, ball, limb, plate, merge, paint, M4, canvas, NOISE } from '../court.js';
+import { box, cyl, bar, cone, ball, limb, plate, merge, paint, M4, canvas, NOISE } from '../court.js?v=4720b68bbd';
 export default K => {
   const { rnd, std, put, add } = K, TAU = Math.PI * 2, dir = new T.Vector3(-.62, .56, .30).normalize();
   K.sky({ top: [.045, .19, .52], low: [.55, .74, .92], haze: [1, .84, .74], under: [.60, .70, .84], clouds: .65, dir, color: '#fff0da', power: 4.0, env: .95, bounce: [.42, .50, .62], ring: [.34, .44, .58], fog: ['#b7cfe8', 120, 520] });
