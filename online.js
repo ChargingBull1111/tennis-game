@@ -5,7 +5,7 @@
      While they are empty the online part is off: nothing is sent and nothing about it shows */
   const URL_ = 'https://anxlwadhaavghtvdhvbu.supabase.co', KEY_ = 'sb_publishable_FMb1XddH-MlG58rW0CR4fQ_6Q0jq8ne';
   /* tools/publish.mjs fills this in for the public game */
-  const VERSION = '2026-12-25 1618495';
+  const VERSION = '2026-12-25 cbcae88';
   /* true while the real database is being tested: playing on localhost is counted too. Keep it false otherwise, and always when publishing */
   const COUNT_LOCAL = false;
   /* the tests, on 127.0.0.1, can only reach a pretend server, which they name in window.__online. On localhost reports work, but playing is only counted if COUNT_LOCAL is on */
