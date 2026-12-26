@@ -1,6 +1,6 @@
 // A court on a rock pillar inside a live volcano, with a lake of lava below.
 import * as T from 'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.min.js';
-import { box, cyl, bar, cone, limb, merge, M4, NOISE } from '../court.js?v=4720b68bbd';
+import { box, cyl, bar, cone, limb, merge, M4, NOISE } from '../court.js?v=b0c9f037f1';
 export default K => {
   const { rnd, std, put, add } = K, TAU = Math.PI * 2, dir = new T.Vector3(-.50, .78, .30).normalize(), LAKE = -15; K.open = true; K.drop = 15;
   K.sky({ top: [.035, .014, .022], low: [.36, .09, .045], haze: [.85, .26, .06], under: [.20, .04, .015], clouds: .10, dir, color: '#ffd2a8', power: 3.3, env: 1.5, bounce: [.30, .09, .03], ring: [.20, .06, .03], fog: ['#3a120b', 60, 330], frag: K.stars(.5) + 'float sm=fbm(vec2(v.x*3.+t*.01,v.y*5.-t*.02));c=mix(c,vec3(.05,.025,.03),smoothstep(.42,.75,sm)*smoothstep(.75,.05,y)*.85);' });

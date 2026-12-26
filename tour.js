@@ -1,5 +1,5 @@
 // The tournament: seven bots, the bracket, simulated matches, and which locations are unlocked. No 3D in here.
-import { PLACES } from './court.js?v=4720b68bbd';
+import { PLACES } from './court.js?v=b0c9f037f1';
 const { read, write } = window.GEAR, own = (o, k) => typeof k === 'string' && Object.hasOwn(o, k), int = (n, a, b) => Number.isInteger(n) && n >= a && n <= b;
 
 /* Styles change how a bot plays, not how hard it is to beat: every strength is paid for with a weakness. mod multiplies the numbers in LEVEL */
@@ -41,7 +41,7 @@ export function record(t, won, g) {
 /* what a match counts for its summary and its prizes. Saved with an unfinished match, so a refresh forgets nothing. Whole numbers only */
 const STATS = ['win', 'ace', 'fast', 'long', 'drop', 'lob', 'net', 'dbl', 'down', 'up', 'love', 'front', 'miss', 'serve', 'hot', 'outs', 'drops', 'other', 'soft'];
 export const stats = (from = {}) => Object.fromEntries(STATS.map(k => [k, int(from?.[k], 0, 9999) ? from[k] : 0]));
-const cleanCur = c => { if (!c || typeof c !== 'object' || !Array.isArray(c.pts) || !Array.isArray(c.games)) return null; const tb = c.tb === true, ok = [0, 1].every(i => int(c.pts[i], 0, tb ? 6 : 3) && int(c.games[i], 0, 3)) && tb === (c.games[0] === 3 && c.games[1] === 3) && int(c.srv, 0, 1) && int(c.fault, 0, 1); return ok ? { pts: [c.pts[0], c.pts[1]], games: [c.games[0], c.games[1]], srv: c.srv, fault: c.fault, tb, tbFirst: c.tbFirst === 1 ? 1 : 0, st: stats(c.st) } : null };
+const cleanCur = c => { if (!c || typeof c !== 'object' || !Array.isArray(c.pts) || !Array.isArray(c.games)) return null; const tb = c.tb === true, ok = [0, 1].every(i => int(c.pts[i], 0, tb ? 999 : 3) && int(c.games[i], 0, 3)) && (Math.max(...c.pts) < 7 || Math.abs(c.pts[0] - c.pts[1]) < 2) /* a tiebreak is won by 2 */ && tb === (c.games[0] === 3 && c.games[1] === 3) && int(c.srv, 0, 1) && int(c.fault, 0, 1); return ok ? { pts: [c.pts[0], c.pts[1]], games: [c.games[0], c.games[1]], srv: c.srv, fault: c.fault, tb, tbFirst: c.tbFirst === 1 ? 1 : 0, st: stats(c.st) } : null };
 /* anything that does not add up is thrown away rather than repaired */
 function clean(t) {
   try {

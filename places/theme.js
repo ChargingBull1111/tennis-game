@@ -1,6 +1,6 @@
 // Theme Park: a court in the middle of the park at sunset. A castle, rides that move, balloons and fireworks.
 import * as T from 'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.min.js';
-import { box, cyl, bar, merge, M4, canvas } from '../court.js?v=4720b68bbd';
+import { box, cyl, bar, merge, M4, canvas } from '../court.js?v=b0c9f037f1';
 export default K => {
   const { rnd, std, put, add } = K, TAU = Math.PI * 2, V = (x, y, z) => new T.Vector3(x, y, z), glow = c => new T.MeshBasicMaterial({ color: c });
   const cone = (r, h, x, y, z, n = 20) => ({ g: new T.ConeGeometry(r, h, n), m: M4(x, y + h / 2, z) }), tub = (r0, r1, h, x, y, z, n = 20) => ({ g: new T.CylinderGeometry(r1, r0, h, n), m: M4(x, y + h / 2, z) }), ball = (r, x, y, z) => ({ g: new T.SphereGeometry(r, 14, 10), m: M4(x, y, z) });

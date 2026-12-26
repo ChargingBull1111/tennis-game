@@ -1,6 +1,6 @@
 // A court on a floating dock, far out at sea near sunset.
 import * as T from 'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.min.js';
-import { box, cyl, bar, merge, M4, canvas, NOISE } from '../court.js?v=4720b68bbd';
+import { box, cyl, bar, merge, M4, canvas, NOISE } from '../court.js?v=b0c9f037f1';
 export default K => {
   const { rnd, std, put, add } = K, dir = new T.Vector3(-.60, .50, -.52).normalize(); K.open = true; K.drop = .8;
   K.sky({ top: [.10, .24, .55], low: [.95, .63, .45], haze: [1, .62, .34], under: [.10, .22, .30], clouds: .75, dir, color: '#ffd0a0', power: 4.0, env: 1.05, bounce: [.12, .20, .24], ring: [.10, .20, .26], fog: ['#e2b69c', 90, 420] });

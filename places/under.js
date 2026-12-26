@@ -1,6 +1,6 @@
 // A glass dome on the sea floor. Air inside, so the ball flies as normal.
 import * as T from 'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.min.js';
-import { box, cyl, bar, merge, M4, NOISE } from '../court.js?v=4720b68bbd';
+import { box, cyl, bar, merge, M4, NOISE } from '../court.js?v=b0c9f037f1';
 export default K => {
   const { rnd, std, put, add } = K, dir = new T.Vector3(-.30, .92, .24).normalize();
   K.sky({ top: [.10, .55, .72], low: [.012, .16, .27], haze: [.03, .30, .42], under: [.02, .13, .18], clouds: 0, dir, color: '#c8f1ff', power: 3.4, env: 1.5, bounce: [.10, .22, .26], ring: [.03, .17, .24], fog: ['#0b4a63', 24, 125], frag: 'c+=vec3(.25,.55,.6)*pow(max(v.y,0.),3.)*(.6+.4*sin(atan(v.x,v.z)*14.+t*.4));' });

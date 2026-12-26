@@ -1,8 +1,8 @@
 // A tennis player: motion-captured legs, plus arms and torso solved every frame to reach the ball. figure.js models what it looks like.
 import * as T from 'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.min.js';
 import B from './body.js?v=dd6582104f';
-import { racketMesh } from './court.js?v=4720b68bbd';
-import { figure, frame, materials, LEAN, REST, bubble, BUB, backOf } from './figure.js?v=4720b68bbd';
+import { racketMesh } from './court.js?v=b0c9f037f1';
+import { figure, frame, materials, LEAN, REST, bubble, BUB, backOf } from './figure.js?v=b0c9f037f1';
 const raw = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer;
 const clips = {}; for (const k in B.clips) { const c = B.clips[k]; clips[k] = { d: c.d, f: c.f, t: Object.fromEntries(Object.entries(c.t).map(([n, v]) => [n, new Int16Array(raw(v))])) } }
 const ID = Object.fromEntries(B.names.map((n, i) => [n, i]));
