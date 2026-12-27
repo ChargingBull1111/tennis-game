@@ -1,6 +1,6 @@
 // Cardinal Gibbons: blue school courts. The logo sits in this folder; set LOGO to null for plain text instead.
 import * as T from 'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.min.js';
-import { box, cyl, bar, merge, M4, canvas } from '../court.js?v=a4adc4b7db';
+import { box, cyl, bar, merge, M4, canvas } from '../court.js?v=868ccdf9a6';
 const LOGO = 'school-logo.png';
 export default async K => {
   const { rnd, std, put, add } = K;

@@ -1,8 +1,8 @@
 // A court on a floating island, high above the clouds.
 import * as T from 'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.min.js';
-import { box, cyl, bar, cone, ball, limb, merge, paint, M4, canvas, NOISE } from '../court.js?v=a4adc4b7db';
+import { box, cyl, bar, cone, ball, limb, merge, paint, M4, canvas, NOISE } from '../court.js?v=868ccdf9a6';
 export default K => {
-  const { rnd, std, put, add } = K, TAU = Math.PI * 2, dir = new T.Vector3(-.58, .66, .30).normalize(); K.open = true; K.drop = 42;
+  const { rnd, std, put, add } = K, TAU = Math.PI * 2, dir = new T.Vector3(-.58, .66, .30).normalize(); K.open = true; K.drop = 42; K.ball = { color: '#ffe600', glow: '#ffc800', shine: .5, trail: [1, .86, .05, .62] }; /* the pale sky and clouds wash out the usual ball */
   K.sky({ top: [.10, .30, .74], low: [.72, .80, .96], haze: [1.0, .80, .72], under: [.78, .80, .94], clouds: .8, dir, color: '#fff0d6', power: 4.2, env: 1.05, bounce: [.22, .30, .20], ring: [.30, .34, .44], fog: ['#ccd6f2', 110, 420], frag: 'vec3 rd=normalize(vec3(.42,-.28,-.86));float ra=acos(clamp(dot(v,rd),-1.,1.));float rb=(ra-.62)/.075;if(rb>0.&&rb<1.&&y>0.){vec3 rc=clamp(vec3(abs(rb*6.-3.)-1.,2.-abs(rb*6.-2.),2.-abs(rb*6.-4.)),0.,1.);c=mix(c,rc.zyx*1.05,.34*sin(rb*3.14159)*smoothstep(0.,.10,y));}' });
   K.surface({ inside: [.055, .20, .42], outside: [.13, .27, .085], line: [.98, .98, .95], under: 'if(in1<.5){col*=.78+.5*vn(P*vec2(9.,22.))*vn(P*3.1);}' }); K.net({ mesh: '#23303a', post: '#f4efe2' });
   const hsh = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s) }, vn = (x, y) => { const a = Math.floor(x), b = Math.floor(y), s = u => u * u * (3 - 2 * u), f = s(x - a), g = s(y - b), l = (p, q, u) => p + (q - p) * u; return l(l(hsh(a, b), hsh(a + 1, b), f), l(hsh(a, b + 1), hsh(a + 1, b + 1), f), g) };

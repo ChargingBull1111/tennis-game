@@ -1,8 +1,8 @@
 // The rally: ball physics, rules, opponent, controls and camera.
 import * as T from 'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.min.js';
-import { loadPlace, PLACES, L, netH } from './court.js?v=a4adc4b7db';
-import { Player } from './player.js?v=a4adc4b7db';
-import * as TOUR from './tour.js?v=a4adc4b7db';
+import { loadPlace, PLACES, L, netH } from './court.js?v=868ccdf9a6';
+import { Player } from './player.js?v=868ccdf9a6';
+import * as TOUR from './tour.js?v=868ccdf9a6';
 const $ = i => document.getElementById(i), V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), { clamp, lerp } = T.MathUtils, damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 const MPH = .44704, R = .033, H = 1 / 240; let GRAV = 9.81; /* set by the location */
 /* your shots. mph is the swing, fast is how much accuracy it costs, win shrinks the timing window */
@@ -22,10 +22,10 @@ export async function start({ onExit, sound = true }) {
   R3.shadowMap.enabled = true; R3.shadowMap.type = T.PCFSoftShadowMap; R3.toneMapping = T.ACESFilmicToneMapping; R3.toneMappingExposure = 1.0;
   const scene = new T.Scene(), cam = new T.PerspectiveCamera(48, 1, .1, 600), uT = { value: 0 };
   let fell = 0, splashed = false; const fallAt = V();
-  let run = true, gone = false, dpr0 = 2, place = null, busy = 0, placeId = GEAR.read('racket-place'); if (placeId === 'disney') placeId = 'theme'; if (!TOUR.isOpen(placeId)) placeId = 'park';
+  let tint = null, run = true, gone = false, dpr0 = 2, place = null, busy = 0, placeId = GEAR.read('racket-place'); if (placeId === 'disney') placeId = 'theme'; if (!TOUR.isOpen(placeId)) placeId = 'park';
   const softer = () => { const s = place?.sun; if (s && s.shadow.mapSize.x > 2048) { s.shadow.mapSize.set(2048, 2048); s.shadow.map?.dispose(); s.shadow.map = null } };
   /* build the new location, then free the old one */
-  async function goTo(id) { const n = ++busy; let fresh; try { fresh = await loadPlace(id, scene, R3, uT, () => n === busy && !gone) } catch (e) { /* it does not matter if nobody is waiting for it */ if (n !== busy || gone) return false; throw e } if (!fresh) return false; if (n !== busy || gone) { fresh.dispose(); return false } const old = place; place = fresh; placeId = id; for (const w of [me, op]) w.helmet(!!fresh.helmets); GRAV = fresh.gravity; old?.dispose(); fresh.show(); boards(); if (dpr0 <= 1 || window.PHONE?.on) softer(); R3.compile(scene, cam); if (!wildOn() && !soon && !tut) { home = id; GEAR.write('racket-place', id) } return true }
+  async function goTo(id) { const n = ++busy; let fresh; try { fresh = await loadPlace(id, scene, R3, uT, () => n === busy && !gone) } catch (e) { /* it does not matter if nobody is waiting for it */ if (n !== busy || gone) return false; throw e } if (!fresh) return false; if (n !== busy || gone) { fresh.dispose(); return false } const old = place; place = fresh; placeId = id; for (const w of [me, op]) w.helmet(!!fresh.helmets); GRAV = fresh.gravity; tint?.(); old?.dispose(); fresh.show(); boards(); if (dpr0 <= 1 || window.PHONE?.on) softer(); R3.compile(scene, cam); if (!wildOn() && !soon && !tut) { home = id; GEAR.write('racket-place', id) } return true }
   /* Random maps. any is every location, open is the ones you have, and locked is the ones you have not won. Easy has only open. home is your own location, which you go back to.
      Each kind keeps its own map, one for matches (m) and one for Rally (r), so switching around never draws again. id is the map, seen the last one shown, was the one before, and next says a finished tournament is still on it */
   const KINDS = { any: 'Random map', open: 'Random unlocked map', locked: 'Random locked map' }, slot = s => ({ id: typeof s?.id === 'string' && Object.hasOwn(PLACES, s.id) ? s.id : null, seen: s?.seen, was: s?.was, next: s?.next === true });
@@ -41,7 +41,9 @@ export async function start({ onExit, sound = true }) {
   const ball = new T.Mesh(new T.SphereGeometry(R, 20, 14), new T.MeshStandardMaterial({ color: '#d8ee2e', roughness: .95, emissive: '#7f9410', emissiveIntensity: .35 })); ball.castShadow = true; scene.add(ball);
   /* streak behind fast balls, contact guide, ball marks on the court */
   const TR = 14, tp = new Float32Array(TR * 6), ta = new Float32Array(TR * 2).map((_, i) => 1 - Math.floor(i / 2) / (TR - 1)), tg = new T.BufferGeometry(); tg.setAttribute('position', new T.BufferAttribute(tp, 3)); tg.setAttribute('a', new T.BufferAttribute(ta, 1)); { const ix = []; for (let i = 0; i < TR - 1; i++)ix.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); tg.setIndex(ix) }
-  const trail = new T.Mesh(tg, new T.ShaderMaterial({ transparent: true, depthWrite: false, side: 2, vertexShader: 'attribute float a;varying float v;void main(){v=a;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}', fragmentShader: 'varying float v;void main(){gl_FragColor=vec4(.86,.95,.35,v*v*.34);}' })); trail.frustumCulled = false; scene.add(trail); const hist = [];
+  const trail = new T.Mesh(tg, new T.ShaderMaterial({ transparent: true, depthWrite: false, side: 2, vertexShader: 'attribute float a;varying float v;void main(){v=a;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}', uniforms: { c: { value: new T.Vector4() } }, fragmentShader: 'varying float v;uniform vec4 c;void main(){gl_FragColor=vec4(c.rgb,v*v*c.a);}' })); trail.frustumCulled = false; scene.add(trail); const hist = [];
+  /* a location may color the ball so it shows against its sky: K.ball = { color, glow, shine, trail } */
+  tint = () => { const { color = '#d8ee2e', glow = '#7f9410', shine = .35, trail: c = [.86, .95, .35, .34] } = place?.ball || {}; ball.material.color.set(color); ball.material.emissive.set(glow); ball.material.emissiveIntensity = shine; trail.material.uniforms.c.value.set(...c) }; tint();
   const flat = (g, o) => { const m = new T.Mesh(g, new T.MeshBasicMaterial({ transparent: true, depthWrite: false, ...o })); return m };
   const spot = flat(new T.RingGeometry(.36, .42, 48).rotateX(-Math.PI / 2), { color: '#ffffff', opacity: .75 }); spot.position.y = .012; scene.add(spot);
   const ringA = flat(new T.RingGeometry(.93, 1, 56), { color: '#ffffff', depthTest: false }), ringB = flat(new T.RingGeometry(.80, 1, 40), { color: '#dcf02a', depthTest: false }); ringB.scale.setScalar(.13); ringA.renderOrder = ringB.renderOrder = 5; scene.add(ringA, ringB);
