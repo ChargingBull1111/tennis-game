@@ -1,8 +1,8 @@
 // A tennis player: motion-captured legs, plus arms and torso solved every frame to reach the ball. figure.js models what it looks like.
 import * as T from 'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.min.js';
 import B from './body.js?v=dd6582104f';
-import { racketMesh } from './court.js?v=a84ede8d92';
-import { figure, frame, materials, LEAN, REST, bubble, BUB, backOf } from './figure.js?v=a84ede8d92';
+import { racketMesh } from './court.js?v=69b5c05246';
+import { figure, frame, materials, LEAN, REST, bubble, BUB, backOf } from './figure.js?v=69b5c05246';
 const raw = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer;
 const clips = {}; for (const k in B.clips) { const c = B.clips[k]; clips[k] = { d: c.d, f: c.f, t: Object.fromEntries(Object.entries(c.t).map(([n, v]) => [n, new Int16Array(raw(v))])) } }
 const ID = Object.fromEntries(B.names.map((n, i) => [n, i]));
@@ -16,20 +16,21 @@ const POSE = {
   ready: { h: V(.10, 1.03, -.42), d: V(-.42, .78, -.46), n: V(.9, .1, -.4), y: 0 },
   fback: { h: V(.62, 1.22, .22), d: V(.35, .80, .48), n: V(.8, -.2, -.5), y: -1.30 },
   fdrop: { h: V(.64, .84, .26), d: V(.24, -.34, .91), n: V(.7, -.6, -.4), y: -.92 },
-  ffol: { h: V(-.34, 1.44, -.26), d: V(-.46, -.02, .88), n: V(-.8, .5, -.3), y: 1.02 },
+  ffol: { h: V(-.42, 1.46, -.52), d: V(-.46, -.02, .88), n: V(-.8, .5, -.3), y: 1.02 },
   bback: { h: V(-.52, 1.12, .02), d: V(-.42, .66, .62), n: V(-.8, -.2, -.5), y: 1.16 },
   bdrop: { h: V(-.54, .84, -.02), d: V(-.30, -.28, .91), n: V(-.7, -.6, -.4), y: .84 },
-  bfol: { h: V(.38, 1.50, -.26), d: V(.62, .20, .76), n: V(.8, .5, -.3), y: -.92 }
+  bfol: { h: V(.42, 1.54, -.36), d: V(.62, .20, .76), n: V(.8, .5, -.3), y: -.92 }
 };
 /* extra strokes: a sliced drop shot, a short volley punch, and an overhead */
 Object.assign(POSE, {
   fslice: { h: V(.60, 1.38, .10), d: V(.40, .72, .30), n: V(.3, .5, -.8), y: -.75 }, fslfol: { h: V(.18, 1.02, -.58), d: V(.55, .30, -.62), n: V(0, .7, -.7), y: .20 },
   bslice: { h: V(-.48, 1.34, -.06), d: V(-.42, .70, .30), n: V(-.3, .5, -.8), y: .85 }, bslfol: { h: V(-.02, 1.02, -.58), d: V(-.55, .30, -.62), n: V(0, .7, -.7), y: -.10 },
   fpunch: { h: V(.50, 1.28, -.20), d: V(.45, .82, .05), n: V(.2, .1, -1), y: -.42 }, bpunch: { h: V(-.30, 1.26, -.20), d: V(-.50, .80, .05), n: V(-.2, .1, -1), y: .50 },
-  sback: { h: V(.42, 1.66, .16), d: V(-.10, .92, .22), n: V(.8, .1, -.5), y: -.95 }, sdrop: { h: V(.32, 1.80, .20), d: V(-.10, -.86, .42), n: V(.9, 0, .2), y: -.55 },
+  sback: { h: V(.42, 1.66, .16), d: V(-.10, .92, .22), n: V(.8, .1, -.5), y: -.95 }, sdrop: { h: V(.55, 1.84, .40), d: V(-.10, -.86, .42), n: V(.9, 0, .2), y: -.55 },
   sfol: { h: V(-.24, .98, -.46), d: V(-.42, -.72, -.10), n: V(-.5, .1, -.8), y: .75 },
+  /* the arm stays long in front before it comes across, or it folds over the face */ smid: { h: V(.12, 1.46, -.82), d: V(-.16, -.42, -.89), n: V(-.3, -.75, -.1), y: .55 },
   /* after a point */
-  cheer: { h: V(.34, 1.74, -.16), d: V(.10, .97, -.12), n: V(.2, .1, -1), y: -.22 }, sulk: { h: V(.30, .80, -.14), d: V(.22, -.88, -.36), n: V(.9, .1, -.3), y: .10 },
+  cheer: { h: V(.34, 1.95, -.16), d: V(.10, .97, -.12), n: V(.2, .1, -1), y: -.22 }, sulk: { h: V(.27, .78, -.12), d: V(.14, -.90, -.42), n: V(.9, .1, -.3), y: .10 },
   /* relaxed, for the Customize page: arms hanging, a slight bend at the elbow */
   stand: { h: V(.285, .80, -.10), d: V(.14, -.90, -.42), n: V(.9, .1, -.3), y: 0 }
 });
@@ -72,10 +73,12 @@ export class Player {
     this.swing = { t: 0, D, hit: false, k: [[0, mixP(this.pose, this.pose, 0)], [Math.max(.02, D * .5), POSE[k + 'drop']], [D, con], [D + .07, ext], [D + .24, POSE[k + 'fol']], [D + .42, POSE[k + 'fol']]] };
     const K = this.swing.k; if (style === 'slice') { K[1][1] = POSE[k + 'slice']; con.n = V(0, .38, -1).normalize(); ext.h = h.clone().add(V(-side * .04, -.03, -.22)); ext.d = V(side * .9, clamp(reach.y, -.3, .4), -.42).normalize(); ext.n = V(0, .6, -.8); K[4][1] = K[5][1] = POSE[k + 'slfol'] }
     if (style === 'lob') { con.n = V(0, .55, -1).normalize(); ext.h = h.clone().add(V(-side * .06, .42, -.16)); ext.n = V(0, .8, -.7).normalize() }
-    if (style === 'volley') { K[1][1] = POSE[k + 'punch']; con.n = V(0, .14, -1).normalize(); ext.h = h.clone().add(V(-side * .03, -.02, -.20)); ext.d = V(side * .85, clamp(reach.y + .1, -.3, .7), -.45).normalize(); ext.n = V(0, .2, -1).normalize(); K[4][1] = K[5][1] = mixP(ext, POSE.ready, .45) } }
+    if (style === 'volley') { K[1][1] = POSE[k + 'punch']; con.n = V(0, .14, -1).normalize(); ext.h = h.clone().add(V(-side * .03, -.02, -.20)); ext.d = V(side * .85, clamp(reach.y + .1, -.3, .7), -.45).normalize(); ext.n = V(0, .2, -1).normalize(); K[4][1] = K[5][1] = mixP(ext, POSE.ready, .45) }
+    /* across the front of the body with a long arm, not folded against the shoulder */
+    if (style === 'drive' || style === 'lob') { const m = mixP(ext, POSE[k + 'fol'], .5); m.h.z -= .26; K.splice(4, 0, [D + .155, m]) } }
   smash(q, D) { const reach = V(clamp(q.x * .5, -.25, .35), 1, -.22).normalize(), h = q.clone().addScaledVector(reach, -.47); this.side = 1; this.hopH = clamp(q.y - 2.35, 0, .5);
     const con = { h, d: reach, n: V(0, -.18, -1).normalize(), y: .05 }, ext = { h: h.clone().add(V(-.10, -.16, -.24)), d: V(-.10, .25, -.95).normalize(), n: V(0, -.95, -.25).normalize(), y: .35 };
-    this.swing = { t: 0, D, hit: false, smash: true, k: [[0, mixP(this.pose, this.pose, 0)], [Math.max(.02, D * .5), POSE.sdrop], [D, con], [D + .07, ext], [D + .24, POSE.sfol], [D + .42, POSE.sfol]] } }
+    this.swing = { t: 0, D, hit: false, smash: true, k: [[0, mixP(this.pose, this.pose, 0)], [Math.max(.02, D * .5), POSE.sdrop], [D, con], [D + .07, ext], [D + .15, POSE.smid], [D + .28, POSE.sfol], [D + .42, POSE.sfol]] } }
   sample(t) { const K = this.swing.k; let i = 0; while (i < K.length - 2 && t > K[i + 1][0]) i++; const p = K[Math.max(0, i - 1)][1], a = K[i][1], b = K[i + 1][1], c = K[Math.min(K.length - 1, i + 2)][1], u = clamp((t - K[i][0]) / (K[i + 1][0] - K[i][0]), 0, 1), u2 = u * u, u3 = u2 * u, f = (P, A, Bb, C) => .5 * (2 * A + (Bb - P) * u + (2 * P - 5 * A + 4 * Bb - C) * u2 + (3 * A - P - 3 * Bb + C) * u3), v = k => V(f(p[k].x, a[k].x, b[k].x, c[k].x), f(p[k].y, a[k].y, b[k].y, c[k].y), f(p[k].z, a[k].z, b[k].z, c[k].z)); return { h: v('h'), d: v('d').normalize(), n: v('n').normalize(), y: f(p.y, a.y, b.y, c.y) } }
 
   update(dt) {
@@ -91,7 +94,7 @@ export class Player {
     /* swing or ready pose */
     if (this.swing) { const w = this.swing; w.t += dt; this.pose = this.sample(w.t); if (w.t > w.D + .42) { this.swing = null; this.want = POSE.ready; this.side = 0 } } else { const k = 1 - Math.exp(-9 * dt); this.pose = mixP(this.pose, this.want, k) }
     /* load the legs before the ball, push up through it */
-    const low = this.stand ? .01 : sw ? clamp((1.0 - sw.k[2][1].h.y) * .5, .03, .26) + .075 * (1 - ease(sw.D * .35, sw.D, sw.t)) + .03 * ease(sw.D + .12, sw.D + .30, sw.t) : this.side === 1 || this.side === -1 ? .135 : .10; this.crouch = damp(this.crouch, low * (1 - this.run * .45), sw ? 15 : 9, dt);
+    const low = this.stand ? .01 : this.side === 3 && !sw ? .025 /* standing up after a point */ : sw ? clamp((1.0 - sw.k[2][1].h.y) * .5, .03, .26) + .075 * (1 - ease(sw.D * .35, sw.D, sw.t)) + .03 * ease(sw.D + .12, sw.D + .30, sw.t) : this.side === 1 || this.side === -1 ? .135 : .10; this.crouch = damp(this.crouch, low * (1 - this.run * .45), sw ? 15 : 9, dt);
     this.breath = Math.sin(this.idleT * 1.7) * (1 - this.run);
     b.Hips.position.set(0, this.hy, 0); this.root.position.copy(this.pos); if (this.swing?.smash && this.hopH) this.root.position.y += this.hopH * Math.max(0, Math.cos(clamp((this.swing.t - this.swing.D) / .26, -1, 1) * Math.PI / 2));
     this.hopT += dt; let sink = 0; if (this.hopT < .24) this.root.position.y += .055 * Math.sin(this.hopT / .24 * Math.PI); else if (this.hopT < .60) sink = .05 * Math.sin((this.hopT - .24) / .36 * Math.PI);
@@ -117,9 +120,9 @@ export class Player {
     const D = this.dirW(hold.d), H = this.soft('R', goal, dt, 13), two = this.side < 0 || (!this.side && !this.swing && pump < .12), rest = this.stand; const hp = this.grasp('Right', H, D, rest ? this.dirW(V(.55, -.3, 1).applyAxisAngle(UP, this.pose.y)) : null, 1, dt); D.copy(this.grip); this.curl('Right', 1);
     const N = this.dirW(hold.n); N.addScaledVector(D, -N.dot(D)).normalize(); const X = V().crossVectors(D, N); this.racket.quaternion.setFromRotationMatrix(m4.makeBasis(X, D, N)); this.racket.position.copy(hp).addScaledVector(D, .02); this.sweet.copy(hp).addScaledVector(D, .46);
     /* left hand: above the right one for backhands and while waiting, balancing on forehands */
-    let lt; if (this.side === 2 || (this.swing?.smash && this.swing.t < this.swing.D * .7)) lt = this.toWorld(V(-.16, 1.96, -.34)); else if (this.side === 3) lt = this.toWorld(this.want === POSE.cheer ? V(-.36, 1.22, -.34) : this.stand ? V(-.275, .79, -.07) : V(-.30, .84, -.06)); else { const f = this.swing ? clamp((this.swing.t - this.swing.D * .3) / .25, 0, 1) : 0; lt = this.toWorld(V(.02, 1.24, -.50).lerp(V(-.34, 1.14, -.26), f)) } if (this.loose > .01) lt.lerp(this.free(by, arm, clamp(pump / this.loose, 0, 1)), this.loose);
-    this.lf = this.lf || lt.clone(); this.lf.addScaledVector(this.vel, dt * (this.side === 3 ? 1 : this.loose)); /* or it trails behind at a run */ if (two && this.hold > .98) this.lf.copy(this.lh || lt); else this.lf.lerp(lt, 1 - Math.exp(-(12 + 22 * this.loose) * dt)); this.hold = clamp(this.hold + (two ? dt / .12 : -dt / .16), 0, 1); const g = this.hold * this.hold * (3 - 2 * this.hold), grip = hp.clone().addScaledVector(D, .098), aim = this.soft('L', this.clear(this.lf.clone().lerp(grip, g), g), dt, 13);
-    this.lh = this.grasp('Left', aim, D, rest ? this.dirW(V(-.55, -.3, 1).applyAxisAngle(UP, this.pose.y)) : null, g, dt); this.curl('Left', .30 + .70 * g);
+    let lt; if (this.side === 2 || (this.swing?.smash && this.swing.t < this.swing.D * .7)) lt = this.reach(V(.03, .62, -.24)); /* the tossing arm reaches up, nearly straight */ else if (this.side === 3) lt = this.stand ? this.toWorld(V(-.275, .79, -.07)) : this.want === POSE.cheer ? this.tuck(.07, -.10, .30) /* a fist pump */ : this.reach(V(-.07, -.58, -.07)); else { const f = this.swing ? clamp((this.swing.t - this.swing.D * .3) / .25, 0, 1) : 0; lt = this.toWorld(V(.02, 1.24, -.50)).lerp(this.tuck(.07, -.24, .28), f) } if (this.loose > .01) lt.lerp(this.free(by, arm, clamp(pump / this.loose, 0, 1)), this.loose);
+    this.lf = this.lf || lt.clone(); { /* the free hand travels with its shoulder, or it trails behind and the arm folds up */ const a = b.LeftArm.getWorldPosition(V()), d = a.clone().sub(this.sh || a); if (d.length() < .5) this.lf.add(d); else this.lf.copy(lt); this.sh = a } if (two && this.hold > .98) this.lf.copy(this.lh || lt); else this.lf.lerp(lt, 1 - Math.exp(-(12 + 22 * this.loose) * dt)); this.hold = clamp(this.hold + (two ? dt / .12 : -dt / .16), 0, 1); const g = this.hold * this.hold * (3 - 2 * this.hold), grip = hp.clone().addScaledVector(D, .098), aim = this.soft('L', this.clear(this.lf.clone().lerp(grip, g), g), dt, 13);
+    this.lh = this.grasp('Left', aim, D, rest ? this.dirW(V(-.55, -.3, 1).applyAxisAngle(UP, this.pose.y)) : null, g, dt); this.curl('Left', Math.max(.30 + .70 * g, this.fist = damp(this.fist || 0, this.side === 3 && this.want === POSE.cheer ? 1 : 0, 9, dt)));
     /* blinking, and hair that swings */
     this.blink -= dt; if (this.blink < 0) this.blink = 1.6 + Math.random() * 3.4; this.u.uBlink.value = this.blink < .14 ? Math.sin(this.blink / .14 * Math.PI) : 0;
     if (this.tails && dt > 0) { const p = b.Head.getWorldPosition(V()), v = this.headAt ? p.clone().sub(this.headAt).divideScalar(dt) : V(); this.headAt = p; v.applyQuaternion(b.Head.getWorldQuaternion(qa).invert()); const w = this.swish, h = Math.min(dt, .03), f = (i, to) => { w[i + 2] += ((to - w[i]) * 130 - w[i + 2] * 11) * h; w[i] = clamp(w[i] + w[i + 2] * h, -.9, .9) }; f(0, clamp(v.z * .10 - v.y * .10, -.15, .7)); f(1, clamp(v.x * -.12, -.6, .6)); for (const t of this.tails) t.rotation.set(w[0], 0, w[1]) }
@@ -170,8 +173,10 @@ export class Player {
   curl(S, k) { const q = S === 'Right' ? 1 : -1; for (const f of FINGERS) for (let i = 1; i < 4; i++) this.b[S + 'Hand' + f + i].rotation.z = q * k * (i === 1 ? .95 : 1.18); { /* open, the thumb rests beside the palm */ const o = 1 - k; this.b[S + 'HandThumb1'].rotation.set(.85 * k + .62 * o, -q * .28 * o, q * (.05 * k - .08 * o)) } this.b[S + 'HandThumb2'].rotation.set(0, q * .15 * k, -q * .45 * k); this.b[S + 'HandThumb3'].rotation.set(0, q * .2 * k, -q * .55 * k) }
   /* where the free hand is while running, measured from the real shoulder so the elbow always has room to stay low, bent about a right angle.
      With nothing to hit (open 1) it swings from beside the hip to in front of the ribs. On the way to a forehand (open 0) the shoulders are turned, so it hangs in front of the chest and swings less */
-  free(by, arm, open) { const c = this.b.Spine2.getWorldQuaternion(new T.Quaternion()), z = V(0, 0, 1).applyQuaternion(c).setY(0).normalize(), x = V(-1, 0, 0).applyQuaternion(c).setY(0).normalize();
-    return z.multiplyScalar(.29 - .06 * arm).addScaledVector(x, .06).setY(-.29 - .05 * arm).lerp(this.dirW(by(-.01, -.35 - .07 * arm, .10 - .18 * arm)), open).multiplyScalar(this.k).add(this.b.LeftArm.getWorldPosition(V())) }
+  free(by, arm, open) { return this.tuck(.06, -.29 - .05 * arm, .29 - .06 * arm).lerp(this.reach(by(-.01, -.35 - .07 * arm, .10 - .18 * arm)), open) }
+  /* places for the free hand, always measured from its own shoulder, or the elbow has nowhere to go but out. tuck: outward, up and forward of a chest that may be turned. reach: in the player's own space */
+  tuck(o, y, f) { const c = this.b.Spine2.getWorldQuaternion(new T.Quaternion()), z = V(0, 0, 1).applyQuaternion(c).setY(0).normalize(), x = V(1, 0, 0).applyQuaternion(c).setY(0).normalize(); return z.multiplyScalar(f).addScaledVector(x, o).setY(y).multiplyScalar(this.k).add(this.b.LeftArm.getWorldPosition(V())) }
+  reach(v) { return this.dirW(v).multiplyScalar(this.k).add(this.b.LeftArm.getWorldPosition(V())) }
   /* if the body is not quite where the stroke expected it to be, the hand makes up the difference */
   chase(dt) { const w = this.swing, o = this.off_ || (this.off_ = V()), to = V(); if (w && this.at && w.t < w.D) { const left = w.D - w.t; to.set(this.at.x - this.pos.x - this.vel.x * left * .8, 0, this.at.z - this.pos.z - this.vel.z * left * .8).multiplyScalar(ease(w.D * .2, w.D * .9, w.t)); if (to.length() > .40) to.setLength(.40); o.copy(to) } else o.multiplyScalar(Math.exp(-9 * dt)); return o }
   /* hands go around the body, never through it */

@@ -1,8 +1,8 @@
 // The rally: ball physics, rules, opponent, controls and camera.
 import * as T from 'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.min.js';
-import { loadPlace, PLACES, L, netH } from './court.js?v=a84ede8d92';
-import { Player } from './player.js?v=a84ede8d92';
-import * as TOUR from './tour.js?v=a84ede8d92';
+import { loadPlace, PLACES, L, netH } from './court.js?v=69b5c05246';
+import { Player } from './player.js?v=69b5c05246';
+import * as TOUR from './tour.js?v=69b5c05246';
 const $ = i => document.getElementById(i), V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), { clamp, lerp } = T.MathUtils, damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 const MPH = .44704, R = .033, H = 1 / 240; let GRAV = 9.81; /* set by the location */
 /* your shots. mph is the swing, fast is how much accuracy it costs, win shrinks the timing window */
